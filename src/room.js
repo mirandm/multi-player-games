@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { pickName } from './names.js';
 import { giveAwards } from './games/awards.js';
 import { Banana } from './games/banana.js';
 import { Bomber } from './games/bomber.js';
@@ -106,20 +107,19 @@ export class Room extends DurableObject {
   join(session, message) {
     if (session.player) return;
     const key = String(message.key || '').slice(0, 40);
-    const name = String(message.name || '').replace(/\s+/g, ' ').trim().slice(0, 12) || 'Player';
 
     let player = key && [...this.players.values()].find((p) => p.key === key);
     if (player) {
       clearTimeout(player.leaveTimer);
       const oldSocket = player.socket;
       player.socket = session.socket;
-      player.name = name;
       if (oldSocket) oldSocket.close(4001, 'Opened somewhere else');
     } else {
       if (this.players.size >= MAX_PLAYERS) {
         this.send(session.socket, { t: 'full' });
         return;
       }
+      const name = pickName([...this.players.values()].map((p) => p.name), message.name);
       player = { pid: this.nextPid++, key, name, socket: session.socket, leaveTimer: null };
       this.players.set(player.pid, player);
     }

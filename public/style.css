@@ -54,6 +54,9 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-off
 .pass-on .qr { width: 132px; height: 132px; border-radius: 12px; background: #fff; image-rendering: pixelated; }
 .pass-on b { color: var(--sun); }
 
+#my-name { font-size: 20px; color: var(--soft); margin-bottom: 14px; }
+#my-name b { display: block; font: 400 34px/1.1 Lilita, sans-serif; color: var(--sun); }
+
 .room-label { font-size: 20px; color: var(--soft); }
 .room-code { display: block; font-size: 60px; line-height: 1; color: var(--sun); letter-spacing: .06em; }
 .invite { display: flex; gap: 18px; align-items: center; }

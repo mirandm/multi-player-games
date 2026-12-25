@@ -28,11 +28,8 @@
 
 <main id="join" class="screen" hidden>
   <p class="room-label">Room <b class="room-code"></b></p>
-  <form id="name-form">
-    <label for="name">What's your name?</label>
-    <input id="name" maxlength="12" autocomplete="off" autocapitalize="words" enterkeyhint="go" required>
-    <button class="big">I'm in!</button>
-  </form>
+  <p class="lead">You get your name when you join.</p>
+  <button id="play" class="big">I'm in!</button>
   <button id="watch" class="link">Use this screen as the TV instead</button>
   <div class="pass-on">
     <canvas class="qr" width="0" height="0"></canvas>
@@ -49,6 +46,7 @@
     </div>
   </section>
   <section>
+    <p id="my-name" hidden>You are <b></b></p>
     <h2 id="player-count"></h2>
     <ul id="players"></ul>
   </section>

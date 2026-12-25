@@ -49,7 +49,6 @@ async function openRoom(newCode) {
   history.replaceState(null, '', `/${code}`);
   for (const el of document.querySelectorAll('.room-code')) el.textContent = code;
   drawQr();
-  $('name').value = localStorage.getItem('name') || '';
   // After a reload, go straight back in.
   const role = sessionStorage.getItem(`role-${code}`);
   if (role) return enter(role === 'tv');
@@ -86,6 +85,12 @@ function drawRoom() {
   round = null;
   if (room.phase === 'result') return drawSummary();
   if ($('lobby').hidden) show('lobby');
+
+  const myName = watching ? '' : nameOf(myPid);
+  $('my-name').hidden = !myName;
+  $('my-name').querySelector('b').textContent = myName;
+  // Kept for next time, in case nobody else has it then.
+  if (myName) localStorage.setItem('name', myName);
 
   const online = room.players.filter((p) => p.online).length;
   $('player-count').textContent = online === 1 ? '1 player' : `${online} players`;
@@ -349,12 +354,7 @@ $('new-room').onclick = async () => {
   $('new-room').disabled = false;
 };
 $('code-form').onsubmit = (event) => { event.preventDefault(); openRoom($('code').value.trim()); };
-$('name-form').onsubmit = (event) => {
-  event.preventDefault();
-  localStorage.setItem('name', $('name').value.trim());
-  $('name').blur();
-  enter(false);
-};
+$('play').onclick = () => enter(false);
 $('watch').onclick = () => enter(true);
 $('start').onclick = () => send({ t: 'start' });
 function leave() {

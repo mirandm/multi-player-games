@@ -1,6 +1,6 @@
 # multi-player-games
 
-Quick party games for phones. One person opens a room, everyone else scans the QR code or enters the 2-digit number. No app, no accounts, up to 20 players per room.
+Quick party games for phones. One person opens a room, everyone else scans the QR code or enters the 2-digit number. No app, no accounts, no typing (everyone gets a unique fantasy name), up to 20 players per room.
 
 ## Games
 
