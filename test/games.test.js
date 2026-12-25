@@ -194,6 +194,7 @@ test('paint: the first side to own 60% of the map wins at once', () => {
   const game = new Paint([1, 2]);
   const [a] = game.players.values();
   game.time = 1;
+  game.owner.fill(0); // without the starting squares, so the share is exact
   game.owner.fill(a.team + 1, 0, Math.ceil(game.owner.length * 0.59));
   game.captured = true;
   game.step(DT);
