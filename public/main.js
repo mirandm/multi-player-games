@@ -244,7 +244,7 @@ function connect() {
   ws.onopen = () => {
     retries = 0;
     notice('');
-    send(watching ? { t: 'watch' } : { t: 'join', key: playerKey(), name: localStorage.getItem('name') || '' });
+    send(watching ? { t: 'watch' } : { t: 'join', key: playerKey(), name: localStorage.getItem('name') });
   };
   ws.onmessage = (event) => onMessage(JSON.parse(event.data));
   ws.onclose = (event) => {
@@ -355,6 +355,7 @@ $('new-room').onclick = async () => {
 };
 $('code-form').onsubmit = (event) => { event.preventDefault(); openRoom($('code').value.trim()); };
 $('play').onclick = () => enter(false);
+$('rename').onclick = () => send({ t: 'rename' });
 $('watch').onclick = () => enter(true);
 $('start').onclick = () => send({ t: 'start' });
 function leave() {

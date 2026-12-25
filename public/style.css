@@ -55,6 +55,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-off
 .pass-on b { color: var(--sun); }
 
 #my-name { font-size: 20px; color: var(--soft); margin-bottom: 14px; }
+#my-name button { padding: 4px 0; }
 #my-name b { display: block; font: 400 34px/1.1 Lilita, sans-serif; color: var(--sun); }
 
 .room-label { font-size: 20px; color: var(--soft); }

@@ -88,6 +88,9 @@ export class Room extends DurableObject {
       this.game?.input(player.pid, message.x, message.y);
     } else if (message.t === 'jump') {
       this.game?.jump(player.pid);
+    } else if (message.t === 'rename' && this.phase !== 'play') {
+      player.name = pickName(this.names(), null); // the current one counts as taken, so it always changes
+      this.broadcastRoom();
     } else if (message.t === 'leave') {
       this.removePlayer(player);
     } else if (message.t === 'start' && player.pid === this.hostPid() && this.phase !== 'play') {
@@ -119,13 +122,17 @@ export class Room extends DurableObject {
         this.send(session.socket, { t: 'full' });
         return;
       }
-      const name = pickName([...this.players.values()].map((p) => p.name), message.name);
+      const name = pickName(this.names(), message.name);
       player = { pid: this.nextPid++, key, name, socket: session.socket, leaveTimer: null };
       this.players.set(player.pid, player);
     }
     session.player = player;
     this.welcome(session.socket, player.pid);
     this.broadcastRoom();
+  }
+
+  names() {
+    return [...this.players.values()].map((p) => p.name);
   }
 
   onClose(session) {
