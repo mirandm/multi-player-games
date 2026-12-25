@@ -28,7 +28,7 @@ export function attachControls(surface, jumpButton, { active, options, move, jum
     if (finger?.id !== e.pointerId) return;
     finger.x = e.clientX;
     finger.y = e.clientY;
-    let dx = finger.x - finger.x0, dy = finger.y - finger.y0;
+    const dx = finger.x - finger.x0, dy = finger.y - finger.y0;
     const REACH = options().reach;
     const d = Math.hypot(dx, dy);
     if (!finger.dragged && d < DEAD) return;
@@ -36,8 +36,6 @@ export function attachControls(surface, jumpButton, { active, options, move, jum
     if (d > REACH && !options().hold) { // the stick follows the finger, so turning around is instant
       finger.x0 = finger.x - (dx / d) * REACH;
       finger.y0 = finger.y - (dy / d) * REACH;
-      dx *= REACH / d;
-      dy *= REACH / d;
     }
     const scale = 1 / Math.max(REACH, d);
     dir = { x: dx * scale, y: dy * scale };
@@ -51,6 +49,12 @@ export function attachControls(surface, jumpButton, { active, options, move, jum
   surface.addEventListener('pointerup', lift);
   surface.addEventListener('pointercancel', lift);
   surface.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  // iPhones ignore user-scalable=no, so fast taps and pinches would zoom the page.
+  for (const element of [surface, jumpButton]) {
+    element.addEventListener('touchstart', (e) => { if (active()) e.preventDefault(); }, { passive: false });
+  }
+  for (const type of ['gesturestart', 'dblclick']) document.addEventListener(type, (e) => e.preventDefault());
 
   jumpButton.addEventListener('pointerdown', (e) => { e.preventDefault(); if (active()) jump(); });
 
