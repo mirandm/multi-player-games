@@ -1,0 +1,282 @@
+import { AIR_TIME, RADIUS, ROPE, ballAt, platformAt, sweeperAngle } from '../public/shared/course.js';
+import { buildCourse } from './course.js';
+
+const WALK = 165;
+const CLIMB = 60;
+const GROUND = 0, AIR = 1, HANG = 2;
+const EDGE = 5; // forgiveness at platform edges
+const COUNTDOWN = 3;
+const round1 = (n) => Math.round(n * 10) / 10;
+
+export class RopeGang {
+  constructor(pids, { level, failures }) {
+    this.level = level;
+    this.course = buildCourse(level);
+    this.time = -COUNTDOWN;
+    this.hazardTime = 0;
+    this.limit = 50 + this.course.sections * 13;
+    this.wipes = failures * 3; // a failed round makes the next one easier
+    this.rescues = 0;
+    this.result = null;
+    this.gates = this.course.gates.map(() => ({ open: false, pressed: 0 }));
+
+    const order = [...pids];
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    // Groups of 3-4 where the numbers allow it, as equal as possible.
+    const count = Math.ceil(order.length / 4);
+    this.ropes = Array.from({ length: count }, (_, r) => ({
+      members: order.filter((_, i) => i % count === r),
+      checkpoint: this.course.checkpoints[0],
+      lost: 0,
+      home: false,
+    }));
+
+    this.players = new Map();
+    this.ropes.forEach((rope, r) => rope.members.forEach((pid, i) => {
+      this.players.set(pid, {
+        pid, x: (r - (count - 1) / 2) * 62, y: 50 - i * 32, vx: 0, vy: 0, ix: 0, iy: 0,
+        state: GROUND, air: 0, wantJump: 0, stun: 0, safe: 1, hung: 0, platform: null,
+      });
+    }));
+  }
+
+  // The more often the group falls, the slower the obstacles and the weaker the pull.
+  get ease() {
+    return Math.max(0.5, 1 - this.wipes * 0.06);
+  }
+
+  input(pid, x, y) {
+    const p = this.players.get(pid);
+    if (!p) return;
+    const length = Math.max(1, Math.hypot(x, y));
+    p.ix = x / length;
+    p.iy = y / length;
+  }
+
+  jump(pid) {
+    const p = this.players.get(pid);
+    if (p && this.time > 0) p.wantJump = 0.18;
+  }
+
+  remove(pid) {
+    this.players.delete(pid);
+    for (const rope of this.ropes) rope.members = rope.members.filter((m) => m !== pid);
+    this.ropes = this.ropes.filter((rope) => rope.members.length);
+  }
+
+  step(dt) {
+    this.time += dt;
+    this.hazardTime += dt * this.ease;
+    if (this.time < 0) return;
+
+    const platforms = this.course.platforms.map((p) => platformAt(p, this.hazardTime));
+    const players = [...this.players.values()];
+    const chains = this.ropes.map((rope) => rope.members.map((pid) => this.players.get(pid)));
+
+    for (const p of players) this.walk(p, platforms, dt);
+    for (const p of players) if (p.state === GROUND && p.safe <= 0) this.hitHazards(p);
+    for (const chain of chains) this.pullOnRope(chain, dt);
+    this.keepApart(players);
+    this.updateGates(players, dt);
+    for (const p of players) this.updateFooting(p, platforms, dt);
+
+    this.ropes.forEach((rope, i) => {
+      const chain = chains[i];
+      for (const p of chain) {
+        const under = p.state === GROUND && this.course.platforms[p.platform];
+        if (under?.checkpoint && under.y < rope.checkpoint.y) rope.checkpoint = under;
+      }
+      rope.lost = chain.every((p) => p.state === HANG) ? rope.lost + dt : 0;
+      if (rope.lost > 0.6) this.respawn(rope, chain);
+      rope.home = chain.every((p) => p.state === GROUND && this.course.platforms[p.platform]?.goal);
+    });
+
+    const won = this.ropes.every((rope) => rope.home);
+    if (won || this.time >= this.limit) {
+      this.result = {
+        won,
+        level: this.level,
+        seconds: Math.round(this.time),
+        rescues: this.rescues,
+        progress: won ? 100 : Math.min(99, Math.round(100 * Math.min(...chains.map((c) => this.progress(c))))),
+      };
+    }
+  }
+
+  walk(p, platforms, dt) {
+    p.stun = Math.max(0, p.stun - dt);
+    p.safe = Math.max(0, p.safe - dt);
+    p.wantJump = Math.max(0, p.wantJump - dt);
+
+    if (p.state === GROUND && p.wantJump > 0) {
+      p.state = AIR;
+      p.air = AIR_TIME;
+      p.wantJump = 0;
+      p.platform = null;
+    }
+    if (p.state === GROUND && p.platform !== null && this.course.platforms[p.platform].move) {
+      const before = platformAt(this.course.platforms[p.platform], this.hazardTime - dt * this.ease);
+      p.x += platforms[p.platform].x - before.x;
+      p.y += platforms[p.platform].y - before.y;
+    }
+
+    const speed = p.state === HANG ? CLIMB : WALK;
+    const grip = p.stun > 0 ? 2 : p.state === AIR ? 4 : 12;
+    p.vx += (p.ix * speed - p.vx) * Math.min(1, grip * dt);
+    p.vy += (p.iy * speed - p.vy) * Math.min(1, grip * dt);
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+  }
+
+  hitHazards(p) {
+    for (const s of this.course.sweepers) {
+      const angle = sweeperAngle(s, this.hazardTime);
+      const ax = Math.cos(angle), ay = Math.sin(angle);
+      const dx = p.x - s.x, dy = p.y - s.y;
+      const along = Math.max(-s.reach, Math.min(s.reach, dx * ax + dy * ay));
+      if (Math.hypot(dx - along * ax, dy - along * ay) > RADIUS + 5) continue;
+      // Throw in the direction the bar moves at this point.
+      const turn = Math.sign(s.speed) * (along < 0 ? -1 : 1);
+      this.knock(p, -ay * turn, ax * turn);
+    }
+    for (const b of this.course.balls) {
+      const at = ballAt(b, this.hazardTime);
+      const dx = p.x - at.x, dy = p.y - at.y;
+      const d = Math.hypot(dx, dy) || 1;
+      if (d < RADIUS + b.r) this.knock(p, dx / d, dy / d);
+    }
+  }
+
+  knock(p, dx, dy) {
+    p.vx = dx * 250;
+    p.vy = dy * 250;
+    p.stun = 0.35;
+    p.safe = 0.5;
+  }
+
+  pullOnRope(chain, dt) {
+    const hanging = chain.filter((p) => p.state === HANG).length;
+    const standing = chain.length - hanging;
+    if (hanging && standing) {
+      const drag = 40 * Math.min(1.5, hanging / standing) * this.ease * dt;
+      chain.forEach((p, i) => {
+        if (p.state !== GROUND) return;
+        for (const other of [chain[i - 1], chain[i + 1]]) {
+          if (other?.state !== HANG) continue;
+          const d = Math.hypot(other.x - p.x, other.y - p.y) || 1;
+          p.x += ((other.x - p.x) / d) * drag;
+          p.y += ((other.y - p.y) / d) * drag;
+        }
+      });
+    }
+
+    // People who stand still or hang are easy to pull; people who walk are not.
+    const give = chain.map((p) => (p.state === HANG ? 4 : p.state === AIR ? 2 : Math.hypot(p.ix, p.iy) < 0.1 ? 2.5 : 1));
+    for (let pass = 0; pass < 6; pass++) {
+      for (let i = 1; i < chain.length; i++) {
+        const a = chain[i - 1], b = chain[i];
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const d = Math.hypot(dx, dy);
+        if (d <= ROPE) continue;
+        const pull = (d - ROPE) / d / (give[i - 1] + give[i]);
+        a.x += dx * pull * give[i - 1];
+        a.y += dy * pull * give[i - 1];
+        b.x -= dx * pull * give[i];
+        b.y -= dy * pull * give[i];
+      }
+    }
+  }
+
+  keepApart(players) {
+    for (let i = 0; i < players.length; i++) {
+      for (let j = i + 1; j < players.length; j++) {
+        const a = players[i], b = players[j];
+        if (a.state !== GROUND || b.state !== GROUND) continue;
+        const dx = b.x - a.x || 0.01, dy = b.y - a.y;
+        const d = Math.hypot(dx, dy);
+        if (d >= RADIUS * 2) continue;
+        const push = ((RADIUS * 2 - d) / d) * 0.12;
+        a.x -= dx * push;
+        a.y -= dy * push;
+        b.x += dx * push;
+        b.y += dy * push;
+      }
+    }
+  }
+
+  updateGates(players, dt) {
+    const needed = Math.min(2, players.length);
+    this.course.gates.forEach((gate, i) => {
+      const state = this.gates[i];
+      if (state.open) return;
+      const pressed = gate.plates.filter((plate) =>
+        players.some((p) => p.state === GROUND && Math.hypot(p.x - plate.x, p.y - plate.y) < 24)).length;
+      state.pressed = pressed >= needed ? state.pressed + dt : 0;
+      state.open = state.pressed > 0.25;
+      if (!state.open) for (const p of players) p.y = Math.max(p.y, gate.y + RADIUS + 5);
+    });
+  }
+
+  updateFooting(p, platforms, dt) {
+    if (p.state === AIR) {
+      p.air -= dt;
+      if (p.air > 0) return;
+    }
+    const under = platforms.findIndex((f) =>
+      Math.abs(p.x - f.x) < f.w / 2 + EDGE && Math.abs(p.y - f.y) < f.h / 2 + EDGE);
+    if (under >= 0) {
+      if (p.state === HANG && p.hung > 0.3) this.rescues++;
+      p.state = GROUND;
+      p.platform = under;
+      p.hung = 0;
+    } else {
+      p.state = HANG;
+      p.platform = null;
+      p.hung += dt;
+    }
+  }
+
+  respawn(rope, chain) {
+    this.wipes++;
+    rope.lost = 0;
+    chain.forEach((p, i) => {
+      Object.assign(p, {
+        x: rope.checkpoint.x + (i - (chain.length - 1) / 2) * 34, y: rope.checkpoint.y,
+        vx: 0, vy: 0, state: GROUND, air: 0, stun: 0, safe: 1, hung: 0,
+        platform: this.course.platforms.indexOf(rope.checkpoint),
+      });
+    });
+  }
+
+  progress(chain) {
+    const last = Math.max(...chain.map((p) => p.y));
+    return Math.max(0, Math.min(1, last / this.course.goal.y));
+  }
+
+  setup() {
+    return {
+      t: 'setup',
+      game: 'rope-gang',
+      level: this.level,
+      limit: this.limit,
+      course: this.course,
+      ropes: this.ropes.map((rope) => rope.members),
+    };
+  }
+
+  snapshot() {
+    return {
+      t: 's',
+      time: Math.round(this.time * 1000),
+      hazard: Math.round(this.hazardTime * 1000),
+      rescues: this.rescues,
+      gates: this.gates.map((g) => (g.open ? 1 : 0)),
+      home: this.ropes.filter((rope) => rope.home).length,
+      p: [...this.players.values()].map((p) =>
+        [p.pid, round1(p.x), round1(p.y), p.state, p.state === AIR ? round1(p.air / AIR_TIME) : 0]),
+    };
+  }
+}

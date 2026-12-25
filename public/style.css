@@ -1,0 +1,97 @@
+@font-face { font-family: Lilita; src: url(/vendor/lilita-one.woff2) format('woff2'); font-display: swap; }
+
+:root {
+  --sky: #17456b;
+  --panel: #0f3353;
+  --line: #2c668f;
+  --text: #f4faff;
+  --soft: #b5d3e8;
+  --sun: #ffc53d;
+  --ink: #3a2500;
+}
+
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+
+html, body { height: 100%; background: var(--sky); color: var(--text); overscroll-behavior: none; }
+body { font: 17px/1.4 ui-rounded, system-ui, sans-serif; }
+
+#canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+
+.screen {
+  position: relative; min-height: 100dvh; max-width: 440px; margin: 0 auto;
+  padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; justify-content: center; gap: 20px;
+}
+
+h1, h2, button, .room-code, #code, #hud { font-family: Lilita, ui-rounded, system-ui, sans-serif; font-weight: 400; }
+h1 { font-size: 56px; line-height: 1; text-shadow: 0 4px 0 #0b2a45; }
+h2 { font-size: 22px; margin-bottom: 8px; }
+.lead { font-size: 19px; color: var(--soft); margin-bottom: 12px; }
+label { display: block; margin-bottom: 8px; color: var(--soft); }
+form { display: flex; flex-direction: column; gap: 14px; }
+form label { margin: 0; }
+.row { display: flex; gap: 10px; }
+
+input {
+  width: 100%; min-width: 0; font-size: 24px; padding: 12px 16px; border-radius: 14px;
+  border: 2px solid var(--line); background: var(--panel); color: var(--text);
+}
+#code { letter-spacing: .2em; }
+input::placeholder { color: #5d8cad; }
+
+button {
+  font-size: 20px; padding: 12px 22px; border: 0; border-radius: 14px; cursor: pointer;
+  background: var(--sun); color: var(--ink); box-shadow: 0 4px 0 #b57e0c; touch-action: manipulation;
+}
+button:active { transform: translateY(3px); box-shadow: 0 1px 0 #b57e0c; }
+button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.big { font-size: 28px; padding: 16px 24px; width: 100%; }
+.link { background: none; box-shadow: none; color: var(--soft); font: inherit; text-decoration: underline; padding: 10px; }
+.link:active { box-shadow: none; }
+
+.room-label { font-size: 20px; color: var(--soft); }
+.room-code { display: block; font-size: 60px; line-height: 1; color: var(--sun); letter-spacing: .06em; }
+.invite { display: flex; gap: 18px; align-items: center; }
+#qr { width: 132px; height: 132px; border-radius: 12px; background: #fff; image-rendering: pixelated; flex: none; }
+#invite-text { color: var(--soft); font-size: 15px; margin-top: 6px; overflow-wrap: anywhere; }
+
+#players { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+#players li { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 99px; background: var(--panel); }
+#players li.offline { opacity: .5; }
+#players i { width: 24px; height: 24px; border-radius: 50%; }
+#players small { color: var(--soft); }
+
+.result h1 { font-size: 44px; margin-bottom: 10px; }
+.result p, #waiting, .how { color: var(--soft); }
+.how { font-size: 15px; }
+.how b { color: var(--text); }
+
+#hud { position: fixed; inset: 0; pointer-events: none; user-select: none; -webkit-user-select: none; }
+#hud button { pointer-events: auto; }
+.hud-top {
+  display: flex; align-items: center; gap: 14px; font-size: 22px; text-shadow: 0 2px 0 #0b2a45;
+  padding: max(26px, calc(env(safe-area-inset-top) + 18px)) 16px 0;
+}
+#hud-time { margin-left: auto; font-variant-numeric: tabular-nums; }
+#hud-time.low { color: #ffd0c2; }
+#stop { font-size: 14px; }
+#hud-message { position: absolute; top: 22%; left: 16px; right: 16px; text-align: center; font-size: 34px; line-height: 1.1; text-shadow: 0 3px 0 #0b2a45; }
+#hud-message.count { font-size: 110px; }
+#jump {
+  position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(26px, env(safe-area-inset-bottom));
+  width: 92px; height: 92px; padding: 0; border-radius: 50%; opacity: .92; touch-action: none;
+}
+
+#notice {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); width: max-content; max-width: 90vw;
+  background: #fff; color: #17324a; padding: 12px 18px; border-radius: 12px; text-align: center;
+}
+
+@media (min-width: 900px) {
+  body.tv .screen { max-width: 900px; gap: 32px; }
+  body.tv #qr { width: 300px; height: 300px; }
+  body.tv .room-code { font-size: 130px; }
+  body.tv #invite-text { font-size: 24px; }
+  body.tv #players { font-size: 24px; }
+}
