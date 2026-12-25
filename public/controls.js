@@ -1,17 +1,20 @@
-const REACH = 46;        // finger travel for full speed
 const DEAD = 9;
 const TAP_MS = 220;
 const COAST_MS = 130;    // keep walking briefly after lifting, so one thumb can run and tap to jump
 const SEND_MS = 66;
 
-export function attachControls(surface, jumpButton, { active, move, jump }) {
+export function attachControls(surface, jumpButton, { active, options, move, jump }) {
   let finger = null;     // { id, x0, y0, x, y, at, dragged }
   let dir = { x: 0, y: 0 };
   let sent = { x: 0, y: 0 };
   let coast = null;
   const keys = new Set();
 
-  const stopSoon = () => { clearTimeout(coast); coast = setTimeout(() => { if (!finger?.dragged) dir = { x: 0, y: 0 }; }, COAST_MS); };
+  // options(): reach = finger travel for full power, hold = keep the direction after lifting the finger,
+  // step = smallest change worth sending
+  const stopSoon = () => {
+    if (options().hold) return;
+    clearTimeout(coast); coast = setTimeout(() => { if (!finger?.dragged) dir = { x: 0, y: 0 }; }, COAST_MS); };
 
   surface.addEventListener('pointerdown', (e) => {
     if (!active()) return;
@@ -19,23 +22,25 @@ export function attachControls(surface, jumpButton, { active, move, jump }) {
     clearTimeout(coast);
     surface.setPointerCapture(e.pointerId);
     finger = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, at: performance.now(), dragged: false };
-    setTimeout(() => { if (finger && !finger.dragged) dir = { x: 0, y: 0 }; }, TAP_MS);
+    if (!options().hold) setTimeout(() => { if (finger && !finger.dragged) dir = { x: 0, y: 0 }; }, TAP_MS);
   });
   surface.addEventListener('pointermove', (e) => {
     if (finger?.id !== e.pointerId) return;
     finger.x = e.clientX;
     finger.y = e.clientY;
     let dx = finger.x - finger.x0, dy = finger.y - finger.y0;
+    const REACH = options().reach;
     const d = Math.hypot(dx, dy);
     if (!finger.dragged && d < DEAD) return;
     finger.dragged = true;
-    if (d > REACH) { // the stick follows the finger, so turning around is instant
+    if (d > REACH && !options().hold) { // the stick follows the finger, so turning around is instant
       finger.x0 = finger.x - (dx / d) * REACH;
       finger.y0 = finger.y - (dy / d) * REACH;
       dx *= REACH / d;
       dy *= REACH / d;
     }
-    dir = { x: dx / REACH, y: dy / REACH };
+    const scale = 1 / Math.max(REACH, d);
+    dir = { x: dx * scale, y: dy * scale };
   });
   const lift = (e) => {
     if (finger?.id !== e.pointerId) return;
@@ -61,6 +66,7 @@ export function attachControls(surface, jumpButton, { active, move, jump }) {
     if (!KEYS[key]) return;
     e.preventDefault();
     e.type === 'keydown' ? keys.add(key) : keys.delete(key);
+    if (!keys.size && options().hold) return;
     const x = [...keys].reduce((sum, k) => sum + KEYS[k][0], 0);
     const y = [...keys].reduce((sum, k) => sum + KEYS[k][1], 0);
     const d = Math.hypot(x, y) || 1;
@@ -80,11 +86,11 @@ export function attachControls(surface, jumpButton, { active, move, jump }) {
       return;
     }
     const stopped = !dir.x && !dir.y && (sent.x || sent.y);
-    if (wasActive && !stopped && Math.hypot(dir.x - sent.x, dir.y - sent.y) < 0.08) return;
+    if (wasActive && !stopped && Math.hypot(dir.x - sent.x, dir.y - sent.y) < options().step) return;
     wasActive = true;
     sent = { x: Math.round(dir.x * 100) / 100, y: Math.round(dir.y * 100) / 100 };
     move(sent.x, sent.y);
   }, SEND_MS);
 
-  return { stick: () => (finger?.dragged ? finger : null) };
+  return { stick: () => (finger?.dragged ? finger : null), dir: () => dir };
 }

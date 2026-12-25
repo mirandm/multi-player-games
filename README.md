@@ -1,8 +1,18 @@
 # multi-player-games
 
-Quick party games for phones. One person opens a room, everyone else scans the QR code or enters the 4-digit number. No app, no accounts, up to 20 players.
+Quick party games for phones. One person opens a room, everyone else scans the QR code or enters the 2-digit number. No app, no accounts, up to 20 players per room.
 
 ## Games
+
+| Game | Type | In short |
+|---|---|---|
+| Rope Gang | Co-op, 1+ | Tied together, reach the goal, pull up whoever falls |
+| Family vs. Snake | Co-op, 1+ | Collect fruit, free the people the snake catches |
+| Banana Battle | 2 teams, 2+ | Everyone aims, then all bananas fly at once |
+| Stick Brawl | New teams every fight, 2+ | Push the others off a collapsing arena, 5 fights |
+| Paint War | 2 teams, 2+ | Draw loops to claim ground, most area after 80 seconds wins |
+
+There are 90 room numbers. A room is given back once it has been empty for about half an hour. Anyone who knows the address could guess a number and join.
 
 **Rope Gang** (co-op): groups of 3-4 are tied together and have to reach the goal. Whoever falls hangs on the rope until the others pull them up. If a whole rope falls, it restarts at the last checkpoint and the obstacles slow down a little. A round is won only when every rope has arrived.
 
@@ -12,7 +22,9 @@ A TV or laptop can show the whole group: open the room and choose "Use this scre
 
 ## Put it online
 
-Needs a free [Cloudflare](https://dash.cloudflare.com/sign-up) account and Node.js.
+The Cloudflare project is connected to this repository: a push to `main` goes live by itself.
+
+To deploy by hand you need Node.js:
 
 ```
 npm install
@@ -39,10 +51,12 @@ Phones on the same WiFi can open `http://<your computer's IP>:8787`.
 |---|---|
 | `src/index.js` | Opens rooms and forwards connections |
 | `src/room.js` | One room: players, host, reconnects, game loop. Works for any game |
-| `src/rope-gang.js` | Rope Gang rules and physics |
-| `src/course.js` | Random courses, sections per level |
+| `src/games/` | Rules and physics, one file per game (`course.js` builds the Rope Gang courses) |
 | `public/main.js` | Screens and connection |
-| `public/rope-gang.js` | Rope Gang drawing |
+| `public/games/` | Drawing, one file per game. `index.js` lists the games with their texts |
+| `public/draw.js` | Shared drawing: camera, characters, smooth movement |
 | `public/shared/course.js` | Moving parts, used by server and phones |
 
-`npm test` checks the rules and lets simple bots play the courses.
+To add a game: a rules class in `src/games/`, a view in `public/games/`, and one line each in `src/room.js` and `public/games/index.js`.
+
+`npm test` checks the rules and lets simple bots play every game.

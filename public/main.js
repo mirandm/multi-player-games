@@ -1,11 +1,14 @@
 import qrcode from './vendor/qrcode.js';
 import { attachControls } from './controls.js';
-import { createView, colorOf } from './rope-gang.js';
+import { TEAMS, colorOf, createStage, teamOf } from './draw.js';
+import { GAMES } from './games/index.js';
 import { play, unlockSound } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
-const view = createView($('canvas'));
+const stage = createStage($('canvas'));
 
+let view = null;
+let round = null;
 let code = null;
 let myPid = null;
 let watching = false;
@@ -74,10 +77,12 @@ function drawRoom() {
   if (room.phase === 'play') {
     show('hud');
     $('stop').hidden = room.host !== myPid || watching;
+    $('jump').textContent = GAMES[room.game].button;
     return;
   }
-  view.reset();
-  show('lobby');
+  view = null;
+  round = null;
+  if ($('lobby').hidden) show('lobby');
 
   const online = room.players.filter((p) => p.online).length;
   $('player-count').textContent = online === 1 ? '1 player' : `${online} players`;
@@ -98,20 +103,63 @@ function drawRoom() {
 
   const r = room.result;
   $('result').hidden = !r;
-  if (r) {
-    $('result-title').textContent = r.won ? 'You all made it!' : 'So close!';
-    const saves = r.rescues === 1 ? '1 time' : `${r.rescues} times`;
-    $('result-text').textContent = (r.won ? `Level ${r.level} done in ${clock(r.seconds)}.` : `You got ${r.progress}% of the way. The next try is a bit easier.`)
-      + (r.rescues ? ` You pulled each other up ${saves}.` : '');
-  }
+  if (r) [$('result-title').textContent, $('result-text').textContent] = resultTexts(r);
 
   const isHost = room.host === myPid && !watching;
+  const game = GAMES[room.game];
+  $('games-title').textContent = isHost ? 'Pick a game' : 'Up next';
+  $('games').replaceChildren(...Object.entries(GAMES).filter(([id]) => isHost || id === room.game).map(([id, info]) => {
+    const button = document.createElement('button');
+    const icon = document.createElement('span');
+    const text = document.createElement('div');
+    const kind = document.createElement('small');
+    icon.textContent = info.icon;
+    kind.textContent = info.kind;
+    text.append(info.name, kind);
+    button.append(icon, text);
+    button.setAttribute('aria-pressed', id === room.game);
+    button.disabled = !isHost;
+    button.onclick = () => send({ t: 'pick', game: id });
+    return button;
+  }));
+  $('how').textContent = game.how;
+
   const host = room.players.find((p) => p.pid === room.host);
-  $('start').hidden = !isHost;
-  $('start').textContent = !r ? `Start level ${room.level}` : r.won ? `Go to level ${room.level}` : 'Try again';
-  $('waiting').textContent = isHost
-    ? (online === 1 ? 'You can practise alone, but it needs at least two for a rope.' : '')
-    : host ? `${host.name} starts the game.` : 'Waiting for the first player.';
+  const enough = online >= game.min;
+  $('start').hidden = !isHost || !enough;
+  $('start').textContent = game.levels ? `Start level ${room.level}` : 'Start';
+  $('waiting').textContent = !isHost ? (host ? `${host.name} starts the game.` : 'Waiting for the first player.')
+    : !enough ? `${game.name} needs at least ${game.min} players.`
+      : online === 1 ? 'You can practise alone, but it\'s more fun together.' : '';
+}
+
+function nameOf(pid) {
+  return room?.players.find((p) => p.pid === pid)?.name ?? '';
+}
+
+function resultTexts(r) {
+  if (r.won !== undefined) {
+    const saves = !r.rescues ? '' : ` You rescued each other ${r.rescues === 1 ? 'once' : `${r.rescues} times`}.`;
+    return r.won
+      ? ['You all made it!', `Level ${r.level} done in ${clock(r.seconds)}.${saves}`]
+      : ['So close!', `You got ${r.progress}% of the way. The next try is a bit easier.${saves}`];
+  }
+  if (r.stars) {
+    const best = r.stars.filter(([, stars]) => stars === r.most).map(([pid]) => nameOf(pid)).filter(Boolean);
+    const names = best.length > 1 ? `${best.slice(0, -1).join(', ')} and ${best.at(-1)}` : best[0] ?? 'Nobody';
+    if (!r.most) return ['Nobody wins!', 'Everybody fell at the same time. Every time.'];
+    return [`${names} ${best.length > 1 ? 'win' : 'wins'}!`, `${r.most} ${r.most === 1 ? 'star' : 'stars'} in 5 fights.`];
+  }
+  if (r.winner === null) return ['It\'s a draw!', 'Nobody has to do the dishes. Or everybody.'];
+  const mine = teamOf(r.teams, myPid);
+  const detail = r.share ? `Orange ${r.share[0]}%, Purple ${r.share[1]}%.` : `Hearts left: Orange ${r.hearts[0]}, Purple ${r.hearts[1]}.`;
+  return [`Team ${TEAMS[r.winner].name} wins!`, `${detail}${mine === null ? '' : mine === r.winner ? ' That\'s you!' : ' New teams next time.'}`];
+}
+
+function didWin(r) {
+  if (r.won !== undefined) return r.won;
+  if (watching) return true;
+  return r.stars ? r.stars.some(([pid, stars]) => pid === myPid && stars === r.most) : teamOf(r.teams, myPid) === r.winner;
 }
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -160,7 +208,8 @@ async function reconnect() {
     if (!exists) {
       sessionStorage.removeItem(`role-${code}`);
       history.replaceState(null, '', '/');
-      view.reset();
+      view = null;
+      room = null;
       show('home');
       return notice('This room has closed. Open a new one.');
     }
@@ -180,12 +229,17 @@ function onMessage(message) {
   } else if (message.t === 'room') {
     const finished = room?.phase === 'play' && message.phase === 'result';
     room = message;
-    if (finished) play(room.result.won ? 'win' : 'lose');
+    if (finished) play(didWin(room.result) ? 'win' : 'lose');
     drawRoom();
   } else if (message.t === 'setup') {
+    if (!view || round !== message.round) {
+      stage.resetCamera();
+      view = GAMES[message.game].createView(stage);
+      round = message.round;
+    }
     view.setup(message);
   } else if (message.t === 's') {
-    view.snapshot(message);
+    view?.snapshot(message);
   } else if (message.t === 'full') {
     sessionStorage.removeItem(`role-${code}`);
     const ws = socket;
@@ -210,18 +264,21 @@ document.addEventListener('visibilitychange', () => {
 
 function frame() {
   requestAnimationFrame(frame);
-  const status = view.draw({ myPid: watching ? null : myPid, players: room?.players ?? [], stick: controls.stick() });
-  if (!status || room?.phase !== 'play') return;
+  if (!view || room?.phase !== 'play') return stage.idle();
+  const status = view.draw({ myPid: watching ? null : myPid, nameOf, stick: controls.stick(), dir: controls.dir() });
+  if (!status) return;
   $('jump').hidden = !status.playing;
-  $('hud-level').textContent = `Level ${status.level}`;
+  $('hud-level').textContent = status.title;
   $('hud-time').textContent = clock(Math.max(0, Math.ceil(status.left)));
-  $('hud-time').classList.toggle('low', status.left < 20);
-  $('hud-message').textContent = status.message;
-  $('hud-message').classList.toggle('count', status.counting);
+  $('hud-time').classList.toggle('low', status.left < (status.low ?? 20));
+  $('hud-message').textContent = status.count || status.message;
+  $('hud-message').classList.toggle('count', !!status.count);
+  $('hud-sub').textContent = status.playing || watching ? status.sub ?? '' : 'You join in the next round';
 }
 
 const controls = attachControls($('canvas'), $('jump'), {
   active: () => room?.phase === 'play' && !watching,
+  options: () => ({ reach: 46, step: 0.08, ...GAMES[room?.game]?.controls }),
   move: (x, y) => send({ t: 'in', x, y }),
   jump: () => send({ t: 'jump' }),
 });
@@ -249,9 +306,9 @@ $('name-form').onsubmit = (event) => {
   enter(false);
 };
 $('watch').onclick = () => enter(true);
-$('start').onclick = () => send({ t: 'start', game: 'rope-gang' });
+$('start').onclick = () => send({ t: 'start' });
 $('stop').onclick = () => { if (confirm('End this round for everyone?')) send({ t: 'stop' }); };
 
-const urlCode = location.pathname.match(/^\/(\d{4})$/)?.[1];
+const urlCode = location.pathname.match(/^\/(\d{2})$/)?.[1];
 if (urlCode) openRoom(urlCode); else show('home');
 frame();

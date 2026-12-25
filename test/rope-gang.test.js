@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { platformAt } from '../public/shared/course.js';
-import { RopeGang } from '../src/rope-gang.js';
+import { RopeGang } from '../src/games/rope-gang.js';
 
 const DT = 1 / 30;
 const ids = (n) => Array.from({ length: n }, (_, i) => i + 1);

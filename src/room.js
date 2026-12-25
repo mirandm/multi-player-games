@@ -1,13 +1,20 @@
 import { DurableObject } from 'cloudflare:workers';
-import { RopeGang } from './rope-gang.js';
+import { Banana } from './games/banana.js';
+import { Brawl } from './games/brawl.js';
+import { Paint } from './games/paint.js';
+import { RopeGang } from './games/rope-gang.js';
+import { Snake } from './games/snake.js';
 
-// A game has: step(dt), snapshot(), setup(), input(pid, x, y), jump(pid), remove(pid), result (null while running).
-const GAMES = { 'rope-gang': RopeGang };
+// A game has: players (Map by pid), step(dt), snapshot(), setup(), input(pid, x, y), jump(pid), remove(pid) and
+// result (null while running). It sets `changed` when the phones need a new setup in the middle of a round.
+// Co-op results have `won`, which moves the level up or makes the next try easier.
+const GAMES = { 'rope-gang': RopeGang, banana: Banana, brawl: Brawl, paint: Paint, snake: Snake };
 
 const MAX_PLAYERS = 20;
 const TICK_MS = 1000 / 30;
 const LEAVE_GRACE_MS = 15_000;
-const ROOM_LIFETIME_MS = 24 * 3600_000;
+// There are only 90 room numbers, so unused rooms are given back.
+const UNUSED_ROOM_MS = 30 * 60_000;
 
 export class Room extends DurableObject {
   players = new Map(); // pid -> { pid, key, name, socket, leaveTimer }
@@ -15,8 +22,9 @@ export class Room extends DurableObject {
   nextPid = 1;
   phase = 'lobby'; // lobby | play | result
   game = null;
-  level = 1;
-  failures = 0;
+  gameId = 'rope-gang';
+  round = 0;
+  levels = {}; // per game: { level, failures }
   result = null;
   loop = null;
 
@@ -27,13 +35,17 @@ export class Room extends DurableObject {
   async claim() {
     if (await this.isOpen()) return false;
     await this.ctx.storage.put('open', true);
-    await this.ctx.storage.setAlarm(Date.now() + ROOM_LIFETIME_MS);
+    await this.ctx.storage.setAlarm(Date.now() + UNUSED_ROOM_MS);
+    this.levels = {};
+    this.result = null;
+    this.phase = 'lobby';
+    this.gameId = 'rope-gang';
     return true;
   }
 
   async alarm() {
     if (this.players.size || this.screens.size) {
-      await this.ctx.storage.setAlarm(Date.now() + 3600_000);
+      await this.ctx.storage.setAlarm(Date.now() + UNUSED_ROOM_MS);
       return;
     }
     await this.ctx.storage.deleteAll();
@@ -75,7 +87,10 @@ export class Room extends DurableObject {
     } else if (message.t === 'leave') {
       this.removePlayer(player);
     } else if (message.t === 'start' && player.pid === this.hostPid() && this.phase !== 'play') {
-      this.start(message.game);
+      this.start();
+    } else if (message.t === 'pick' && player.pid === this.hostPid() && this.phase !== 'play' && Object.hasOwn(GAMES, message.game)) {
+      this.gameId = message.game;
+      this.broadcastRoom();
     } else if (message.t === 'stop' && player.pid === this.hostPid() && this.phase === 'play') {
       this.finish(null);
     }
@@ -123,7 +138,7 @@ export class Room extends DurableObject {
     if (this.game) {
       this.game.remove(player.pid);
       if (this.game.players.size === 0) return this.finish(null);
-      this.broadcast(this.game.setup());
+      this.broadcast(this.setup());
     }
     this.broadcastRoom();
   }
@@ -134,16 +149,25 @@ export class Room extends DurableObject {
     return null;
   }
 
-  start(gameId) {
-    const Game = Object.hasOwn(GAMES, gameId) ? GAMES[gameId] : null;
-    const pids = [...this.players.values()].filter((p) => p.socket).map((p) => p.pid);
-    if (!Game || !pids.length) return;
+  progress() {
+    return (this.levels[this.gameId] ??= { level: 1, failures: 0 });
+  }
 
-    this.game = new Game(pids, { level: this.level, failures: this.failures });
+  setup() {
+    return { t: 'setup', game: this.gameId, round: this.round, ...this.game.setup() };
+  }
+
+  start() {
+    const Game = GAMES[this.gameId];
+    const pids = [...this.players.values()].filter((p) => p.socket).map((p) => p.pid);
+    if (pids.length < Game.min) return;
+
+    this.game = new Game(pids, this.progress());
+    this.round++;
     this.phase = 'play';
     this.result = null;
     this.broadcastRoom();
-    this.broadcast(this.game.setup());
+    this.broadcast(this.setup());
 
     let last = Date.now();
     let owed = 0;
@@ -156,6 +180,10 @@ export class Room extends DurableObject {
         this.game.step(1 / 30);
         owed -= TICK_MS;
       }
+      if (this.game.changed) {
+        this.game.changed = false;
+        this.broadcast(this.setup());
+      }
       this.broadcast(this.game.snapshot());
       if (this.game.result) this.finish(this.game.result);
     }, TICK_MS);
@@ -164,13 +192,14 @@ export class Room extends DurableObject {
   finish(result) {
     clearInterval(this.loop);
     this.game = null;
-    this.result = result;
+    this.result = result && { ...result, game: this.gameId };
     this.phase = result ? 'result' : 'lobby';
+    const progress = this.progress();
     if (result?.won) {
-      this.level++;
-      this.failures = 0;
-    } else if (result) {
-      this.failures++;
+      progress.level++;
+      progress.failures = 0;
+    } else if (result?.won === false) {
+      progress.failures++;
     }
     this.broadcastRoom();
   }
@@ -178,7 +207,7 @@ export class Room extends DurableObject {
   welcome(socket, pid) {
     this.send(socket, { t: 'you', pid });
     this.send(socket, this.roomState());
-    if (this.game) this.send(socket, this.game.setup());
+    if (this.game) this.send(socket, this.setup());
   }
 
   roomState() {
@@ -186,7 +215,8 @@ export class Room extends DurableObject {
       t: 'room',
       phase: this.phase,
       host: this.hostPid(),
-      level: this.level,
+      game: this.gameId,
+      level: this.progress().level,
       result: this.result,
       players: [...this.players.values()].map((p) => ({ pid: p.pid, name: p.name, online: !!p.socket })),
     };

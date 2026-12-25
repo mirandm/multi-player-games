@@ -1,0 +1,30 @@
+import { createView as banana } from './banana.js';
+import { createView as brawl } from './brawl.js';
+import { createView as paint } from './paint.js';
+import { createView as ropeGang } from './rope-gang.js';
+import { createView as snake } from './snake.js';
+
+export const GAMES = {
+  'rope-gang': {
+    name: 'Rope Gang', icon: '🧗', kind: 'All together', min: 1, levels: true, button: 'Jump', createView: ropeGang,
+    how: 'Drag to walk, tap to jump. If a friend falls, they hang on the rope: walk away from the edge to pull them up.',
+  },
+  snake: {
+    name: 'Family vs. Snake', icon: '🐍', kind: 'All together', min: 1, levels: true, button: 'Jump', createView: snake,
+    how: 'Collect the fruit before time runs out. The snake catches people: touch them to free them. You can jump over its body.',
+  },
+  banana: {
+    name: 'Banana Battle', icon: '🍌', kind: '2 teams', min: 2, button: 'Throw', createView: banana,
+    controls: { reach: 120, step: 0.012, hold: true },
+    how: 'Drag in the direction you want to throw: further is stronger. Press Throw when you are ready, then all bananas fly at once. Watch the wind!',
+  },
+  brawl: {
+    name: 'Stick Brawl', icon: '🥊', kind: 'New teams every fight', min: 2, button: 'Hit', createView: brawl,
+    how: 'Push the other team off before the arena falls apart. Drag sideways to run, up to jump, down to drop. Hit with the button and grab what falls from the sky.',
+  },
+  paint: {
+    name: 'Paint War', icon: '🎨', kind: '2 teams', min: 2, button: 'Dash', createView: paint,
+    controls: { reach: 40, step: 0.12, hold: true },
+    how: 'Leave your colour, draw a loop and come back: everything inside is yours. If an enemy crosses your open line, you start again at home.',
+  },
+};

@@ -1,5 +1,6 @@
-import { AIR_TIME, RADIUS, ROPE, ballAt, platformAt, sweeperAngle } from '../public/shared/course.js';
+import { AIR_TIME, RADIUS, ROPE, ballAt, platformAt, sweeperAngle } from '../../public/shared/course.js';
 import { buildCourse } from './course.js';
+import { shuffle } from './teams.js';
 
 const WALK = 165;
 const CLIMB = 60;
@@ -9,6 +10,8 @@ const COUNTDOWN = 3;
 const round1 = (n) => Math.round(n * 10) / 10;
 
 export class RopeGang {
+  static min = 1;
+
   constructor(pids, { level, failures }) {
     this.level = level;
     this.course = buildCourse(level);
@@ -20,11 +23,7 @@ export class RopeGang {
     this.result = null;
     this.gates = this.course.gates.map(() => ({ open: false, pressed: 0 }));
 
-    const order = [...pids];
-    for (let i = order.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [order[i], order[j]] = [order[j], order[i]];
-    }
+    const order = shuffle(pids);
     // Groups of 3-4 where the numbers allow it, as equal as possible.
     const count = Math.ceil(order.length / 4);
     this.ropes = Array.from({ length: count }, (_, r) => ({
@@ -258,8 +257,6 @@ export class RopeGang {
 
   setup() {
     return {
-      t: 'setup',
-      game: 'rope-gang',
       level: this.level,
       limit: this.limit,
       course: this.course,
