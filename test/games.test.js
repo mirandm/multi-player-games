@@ -5,6 +5,7 @@ import { outline } from '../public/games/outline.js';
 import { Banana } from '../src/games/banana.js';
 import { Bomber } from '../src/games/bomber.js';
 import { Brawl } from '../src/games/brawl.js';
+import { Party } from '../src/games/party.js';
 import { Paint } from '../src/games/paint.js';
 import { Snake } from '../src/games/snake.js';
 
@@ -43,6 +44,15 @@ const bots = {
     }
     if (Math.random() < 0.05) game.jump(p.pid);
   },
+  party(game, p) {
+    let goal = null, near = Infinity;
+    for (const [x, y] of game.food.values()) {
+      const d = Math.hypot(x - p.x, y - p.y);
+      if (d < near) { near = d; goal = [x, y]; }
+    }
+    if (goal) game.input(p.pid, goal[0] - p.x, goal[1] - p.y);
+    if (Math.random() < 0.01) game.jump(p.pid);
+  },
   brawl(game, p) {
     const foe = [...game.players.values()].find((q) => q.team !== p.team && q.alive);
     if (Math.random() < 0.1) game.input(p.pid, foe && Math.random() < 0.7 ? Math.sign(foe.x - p.x) : rnd(), Math.random() < 0.4 ? -1 : 0);
@@ -63,7 +73,7 @@ const bots = {
   },
 };
 
-for (const [name, Game, limit] of [['banana', Banana, 150], ['bomber', Bomber, 92], ['brawl', Brawl, 190], ['paint', Paint, 90], ['snake', Snake, 110]]) {
+for (const [name, Game, limit] of [['banana', Banana, 150], ['bomber', Bomber, 92], ['party', Party, 95], ['brawl', Brawl, 190], ['paint', Paint, 90], ['snake', Snake, 110]]) {
   test(`${name}: always ends, for every group size`, (t) => {
     let seconds = 0, runs = 0;
     const wins = {}, seen = {};
@@ -172,7 +182,7 @@ test('bomber: kicks and own-bomb mishaps are counted once', () => {
 });
 
 test('up to 3 players everyone is alone, from 4 there are two teams', () => {
-  for (const Game of [Banana, Bomber, Brawl, Paint]) {
+  for (const Game of [Banana, Bomber, Brawl, Paint, Party]) {
     for (const [n, sides] of [[2, 2], [3, 3], [4, 2], [7, 2]]) {
       const game = new Game(ids(n), { level: 1, failures: 0 });
       assert.equal(game.teams.length, sides, `${Game.name} with ${n}`);
@@ -201,6 +211,39 @@ test('paint: the first side to own 60% of the map wins at once', () => {
   assert.equal(game.result, null);
   game.owner.fill(a.team + 1, 0, Math.ceil(game.owner.length * 0.61));
   game.captured = true;
+  game.step(DT);
+  assert.equal(game.result.winner, a.team);
+});
+
+test('party: a crash turns the snake into food and it comes back short; teammates pass through', () => {
+  const game = new Party([1, 2, 3, 4]);
+  game.time = 1;
+  const [a, mate] = game.teams[0].map((pid) => game.players.get(pid));
+  const [foe] = game.teams[1].map((pid) => game.players.get(pid));
+  for (const p of game.players.values()) Object.assign(p, { safe: 0, x: 100 + p.pid * 80, y: 100, path: [[100 + p.pid * 80, 100]] });
+  Object.assign(a, { x: 300, y: 400, length: 20, path: [[300, 400]] });
+  mate.path = [[mate.x, mate.y], [300, 400]];
+  game.food.clear();
+  game.step(DT);
+  assert.equal(a.dead, 0, 'a teammate is no obstacle');
+  foe.path = [[foe.x, foe.y], [a.x, a.y - 3]];
+  game.step(DT);
+  assert.ok(a.dead > 0);
+  assert.equal(a.length, 5);
+  assert.ok([...game.food.values()].some((f) => f[2] === 1));
+  for (let i = 0; i < 70; i++) game.step(DT);
+  assert.ok(a.dead <= 0);
+});
+
+test('party: scissors trim the longest rival, length 50 ends the round', () => {
+  const game = new Party([1, 2]);
+  const [a, b] = game.players.values();
+  game.time = 1;
+  b.length = 30;
+  game.use(a, 'scissors');
+  assert.equal(b.length, 21);
+  a.length = 50;
+  game.food.clear();
   game.step(DT);
   assert.equal(game.result.winner, a.team);
 });

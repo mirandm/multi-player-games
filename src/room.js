@@ -3,6 +3,7 @@ import { giveAwards } from './games/awards.js';
 import { Banana } from './games/banana.js';
 import { Bomber } from './games/bomber.js';
 import { Brawl } from './games/brawl.js';
+import { Party } from './games/party.js';
 import { Paint } from './games/paint.js';
 import { RopeGang } from './games/rope-gang.js';
 import { Snake } from './games/snake.js';
@@ -10,7 +11,7 @@ import { Snake } from './games/snake.js';
 // A game has: players (Map by pid), step(dt), snapshot(), setup(), input(pid, x, y), jump(pid), remove(pid) and
 // result (null while running). It sets `changed` when the phones need a new setup in the middle of a round.
 // Co-op results have `won`, which moves the level up or makes the next try easier.
-const GAMES = { 'rope-gang': RopeGang, banana: Banana, bomber: Bomber, brawl: Brawl, paint: Paint, snake: Snake };
+const GAMES = { 'rope-gang': RopeGang, banana: Banana, bomber: Bomber, brawl: Brawl, paint: Paint, party: Party, snake: Snake };
 
 const MAX_PLAYERS = 20;
 const TICK_MS = 1000 / 30;

@@ -42,6 +42,15 @@ const AWARDS = {
     ['kicks', 1, '⚽', 'Striker', (n) => `Kicked away ${many(n, 'bomb')}. The national team has called.`],
     ['bombs', 5, '🎆', 'Fireworks fan', (n) => `Laid ${many(n, 'bomb')}. Happy New Year!`],
   ],
+  party: [
+    ['kills', 1, '🕸️', 'Trap builder', (n) => `${many(n, 'snake')} ran into this tail. Nobody saw it coming.`],
+    ['longest', 20, '📏', 'Long story', (n) => `Grew to a length of ${n}. That needs a bigger sofa.`],
+    ['crashes', 2, '💫', 'Crash test dummy', (n) => `Crashed ${times(n)}. All in the name of science.`],
+    ['food', 12, '🍽️', 'Healthy appetite', (n) => `Ate ${many(n, 'snack')}. Still asking about dessert.`],
+    ['cuts', 1, '💇', 'Hairdresser', (n) => `Gave ${many(n, 'snake')} an unrequested trim.`],
+    ['powers', 2, '🎁', 'Collector', (n) => `Grabbed ${many(n, 'power-up')}. Sharing is for later.`],
+    ['boosts', 6, '🏎️', 'Speed demon', (n) => `Boosted ${times(n)}. Where is the fire?`],
+  ],
   brawl: [
     ['pushes', 3, '🥊', 'Pushy person', (n) => `Landed ${many(n, 'hit')}. Nothing personal, of course.`],
     ['ouch', 3, '🏓', 'Ping-pong ball', (n) => `Got hit ${times(n)} and kept bouncing.`],

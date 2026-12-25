@@ -199,7 +199,8 @@ function resultTexts(r) {
   const mine = teamOf(r.teams, myPid);
   const sides = r.teams.map((members, i) => (solo ? nameOf(members[0]) || TEAMS[i].name : TEAMS[i].name));
   const each = (scores, unit = '') => sides.map((side, i) => `${side} ${scores[i]}${unit}`).join(', ');
-  const detail = r.alive ? (solo ? '' : `Still standing: ${each(r.alive)}.`)
+  const detail = r.lengths ? `${solo ? 'Length' : 'Average length'}: ${each(r.lengths)}.`
+    : r.alive ? (solo ? '' : `Still standing: ${each(r.alive)}.`)
     : r.share ? `${each(r.share, '%')}.` : `Hearts left: ${each(r.hearts)}.`;
   const after = mine === null ? '' : mine === r.winner ? ' That\'s you!' : solo ? '' : ' New teams next time.';
   return [solo ? `${sides[r.winner]} wins!` : `Team ${sides[r.winner]} wins!`, `${detail}${after}`.trim()];

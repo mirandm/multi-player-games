@@ -2,10 +2,16 @@ import { createView as banana } from './banana.js';
 import { createView as bomber } from './bomber.js';
 import { createView as brawl } from './brawl.js';
 import { createView as paint } from './paint.js';
+import { createView as party } from './party.js';
 import { createView as ropeGang } from './rope-gang.js';
 import { createView as snake } from './snake.js';
 
 export const GAMES = {
+  party: {
+    name: 'Snake Party', icon: '🐉', kind: 'Teams from 4', min: 2, button: 'Boost', createView: party,
+    controls: { reach: 40, step: 0.08, hold: true },
+    how: 'Eat to grow. Longest after 90 seconds wins, or the round ends when somebody reaches 50. Do not run into other snakes: you come back, but short. Boost costs a bit of length. Teammates and your own tail are safe.',
+  },
   'rope-gang': {
     name: 'Rope Gang', icon: '🧗', kind: 'All together', min: 1, levels: true, button: 'Jump', createView: ropeGang,
     how: 'Drag to walk, tap to jump. If a friend falls, quickly walk away from the edge to pull them up. If they let go, the whole rope goes back to the last flag. Jump over the spinning bar!',
