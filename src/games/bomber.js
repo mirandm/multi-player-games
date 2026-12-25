@@ -35,7 +35,9 @@ export class Bomber {
     const most = Math.max(...this.teams.map((t) => t.length));
     this.players = new Map();
     this.teams.forEach((members, team) => members.forEach((pid, i) => {
-      const c = 2 * Math.round(((i + 0.5) / members.length) * ((this.cols - 1) / 2) - 0.01);
+      // Three single players: one at the bottom, two in the top corners.
+      const c = this.teams.length === 3 ? [2 * Math.round((this.cols - 1) / 4), 0, this.cols - 1][team]
+        : 2 * Math.round(((i + 0.5) / members.length) * ((this.cols - 1) / 2) - 0.01);
       const r = team ? 0 : this.rows - 1;
       for (const [dc, dr] of [[0, 0], ...DIRS]) if (this.at(c + dc, r + dr) === CRATE) this.grid[this.index(c + dc, r + dr)] = EMPTY;
       this.players.set(pid, {
@@ -335,12 +337,12 @@ export class Bomber {
   }
 
   checkEnd() {
-    const alive = [0, 1].map((team) => [...this.players.values()].filter((p) => p.team === team && !p.ghost).length);
-    if (alive[0] && alive[1]) return;
+    const alive = this.teams.map((_, team) => [...this.players.values()].filter((p) => p.team === team && !p.ghost).length);
+    if (alive.filter(Boolean).length > 1) return;
     // A short moment to see what happened. It also decides close calls together.
     this.ending ??= this.time + 0.6;
     if (this.time < this.ending) return;
-    this.result = { winner: alive[0] ? 0 : alive[1] ? 1 : null, teams: this.teams, alive };
+    this.result = { winner: alive.some(Boolean) ? alive.findIndex(Boolean) : null, teams: this.teams, alive };
   }
 
   setup() {

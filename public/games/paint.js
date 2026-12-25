@@ -1,4 +1,4 @@
-import { TEAMS, blob, createCountdown, createLooks, createTimeline, drawScoreBar, drawStick, label, teamOf } from '../draw.js';
+import { TEAMS, blob, createCountdown, createLooks, createTimeline, drawScoreBar, drawStick, label, teamOf, youAre } from '../draw.js';
 import { play } from '../sound.js';
 
 const PIXELS = 8; // canvas pixels per cell
@@ -58,14 +58,14 @@ export function createView(stage) {
       g.fillStyle = '#17324a';
       g.beginPath(); g.arc(x + (me.x / width) * w, y + (me.y / height) * h, 4, 0, 7); g.fill();
     }
-    const [orange, purple] = now.shot.share;
-    drawScoreBar(stage, orange, purple);
+    const { share } = now.shot;
+    drawScoreBar(stage, share);
     drawStick(g, stick, 40);
 
     const count = countdown(now.time);
     const message = count ? '' : now.time < 900 ? 'Go!' : me?.rest[0] ? 'They crossed your line!' : '';
-    const sub = count && me ? `You are team ${TEAMS[myTeam].name}` : '';
-    return { title: `${Math.round(orange)}% : ${Math.round(purple)}%`, left: setup.seconds - Math.max(0, now.time) / 1000, low: 15, message, sub, count, playing: !!me };
+    const sub = count && me ? youAre(setup.teams, myTeam) : '';
+    return { title: share.map((s) => `${Math.round(s)}%`).join(' : '), left: setup.seconds - Math.max(0, now.time) / 1000, low: 15, message, sub, count, playing: !!me };
   }
 
   return {

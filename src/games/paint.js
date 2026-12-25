@@ -1,12 +1,12 @@
 import { tally } from './awards.js';
-import { splitTeams } from './teams.js';
+import { best, splitTeams } from './teams.js';
 
 const CELL = 16;
 const SPEED = 115, DASH = 200;
 const SECONDS = 80;
 const round1 = (n) => Math.round(n * 10) / 10;
 
-const best = (p, key, value) => { (p.stats ??= {})[key] = Math.max(p.stats[key] ?? 0, value); };
+const record = (p, key, value) => { (p.stats ??= {})[key] = Math.max(p.stats[key] ?? 0, value); };
 
 export class Paint {
   static min = 2;
@@ -15,7 +15,7 @@ export class Paint {
     const scale = Math.sqrt(Math.max(1, pids.length / 4));
     this.cols = Math.round(26 * scale);
     this.rows = Math.round(36 * scale);
-    this.owner = new Uint8Array(this.cols * this.rows); // 0 empty, 1 or 2 team
+    this.owner = new Uint8Array(this.cols * this.rows); // 0 empty, otherwise team + 1
     this.trail = new Uint32Array(this.cols * this.rows); // pid that is drawing here
     this.dirty = new Set();
     this.time = -3;
@@ -24,7 +24,9 @@ export class Paint {
     this.players = new Map();
     const most = Math.max(...this.teams.map((t) => t.length));
     this.teams.forEach((members, team) => members.forEach((pid, i) => {
-      const home = { c: Math.floor(((i + 0.5) / members.length) * this.cols), r: team ? 4 : this.rows - 5 };
+      // Three single players: one at the bottom, two in the top corners.
+      const column = this.teams.length === 3 ? [0.5, 0.2, 0.8][team] : (i + 0.5) / members.length;
+      const home = { c: Math.floor(column * this.cols), r: team ? 4 : this.rows - 5 };
       const p = { pid, team, home, dx: 0, dy: 0, dash: 0, rest: 0, out: 0, trail: [], fast: most / members.length };
       this.players.set(pid, p);
       this.goHome(p);
@@ -103,7 +105,7 @@ export class Paint {
     } else if (!this.trail[cell]) {
       this.trail[cell] = p.pid;
       p.trail.push(cell);
-      best(p, 'brave', p.trail.length);
+      record(p, 'brave', p.trail.length);
       this.dirty.add(cell);
     }
   }
@@ -139,18 +141,18 @@ export class Paint {
     p.trail = [];
     for (let i = 0; i < outside.length; i++) if (!outside[i] && !wall(i)) take(i);
     tally(p, 'area', taken);
-    best(p, 'loop', taken);
+    record(p, 'loop', taken);
   }
 
   share() {
-    const count = [0, 0];
+    const count = this.teams.map(() => 0);
     for (const o of this.owner) if (o) count[o - 1]++;
     return count.map((c) => Math.round((1000 * c) / this.owner.length) / 10);
   }
 
   finish() {
     const share = this.share();
-    this.result = { winner: share[0] === share[1] ? null : share[0] > share[1] ? 0 : 1, teams: this.teams, share };
+    this.result = { winner: best(share), teams: this.teams, share };
   }
 
   // Neighbouring cells with the same value travel as one [start, length, value].

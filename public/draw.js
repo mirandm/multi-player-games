@@ -7,7 +7,11 @@ export const colorOf = (pid) => COLORS[(pid - 1) % COLORS.length];
 export const TEAMS = [
   { name: 'Orange', color: '#ff8a3d', dark: '#b3500f', light: '#ffc59b' },
   { name: 'Purple', color: '#9d6bff', dark: '#5a2fb8', light: '#d3bfff' },
+  { name: 'Blue', color: '#2f9bff', dark: '#125f9e', light: '#bfe0ff' },
 ];
+// Up to 3 players, everybody is a side of their own.
+export const isSolo = (teams) => teams.flat().length <= 3;
+export const youAre = (teams, team) => `You are ${isSolo(teams) ? '' : 'team '}${TEAMS[team].name}`;
 export const teamOf = (teams, pid) => { const i = teams.findIndex((t) => t.includes(pid)); return i < 0 ? null : i; };
 
 // The canvas, sized to the screen, and the sky behind everything.
@@ -233,13 +237,21 @@ export function edgeArrow(stage, x, y, color) {
   g.restore();
 }
 
-// Two team bars at the top of the screen.
-export function drawScoreBar(stage, left, right) {
-  const { g, w } = stage, y = 9 + stage.safeTop, width = w - 32, total = left + right || 1;
-  g.fillStyle = TEAMS[1].color;
-  g.beginPath(); g.roundRect(16, y, width, 10, 5); g.fill();
-  g.fillStyle = TEAMS[0].color;
-  g.beginPath(); g.roundRect(16, y, (width * (left + right ? left : 0.5)) / total, 10, 5); g.fill();
+// One bar at the top of the screen, split by the sides' scores.
+export function drawScoreBar(stage, scores) {
+  const { g, w } = stage, y = 9 + stage.safeTop, width = w - 32;
+  const total = scores.reduce((a, b) => a + b, 0);
+  g.save();
+  g.beginPath(); g.roundRect(16, y, width, 10, 5); g.clip();
+  let x = 16;
+  scores.forEach((score, i) => {
+    const part = width * (total ? score / total : 1 / scores.length);
+    g.fillStyle = TEAMS[i].color;
+    g.fillRect(x, y, part + 0.5, 10);
+    x += part;
+  });
+  g.restore();
+  if (scores.length !== 2) return;
   g.fillStyle = '#fff';
   g.fillRect(w / 2 - 1, y - 2, 2, 14);
 }

@@ -1,6 +1,6 @@
 import qrcode from './vendor/qrcode.js';
 import { attachControls } from './controls.js';
-import { TEAMS, colorOf, createStage, teamOf } from './draw.js';
+import { TEAMS, colorOf, createStage, isSolo, teamOf } from './draw.js';
 import { GAMES } from './games/index.js';
 import { play, unlockSound } from './sound.js';
 
@@ -195,9 +195,14 @@ function resultTexts(r) {
     return [`${names} ${best.length > 1 ? 'win' : 'wins'}!`, `${r.most} ${r.most === 1 ? 'star' : 'stars'} in 5 fights.`];
   }
   if (r.winner === null) return ['It\'s a draw!', 'Nobody has to do the dishes. Or everybody.'];
+  const solo = isSolo(r.teams);
   const mine = teamOf(r.teams, myPid);
-  const detail = r.alive ? `Still standing: Orange ${r.alive[0]}, Purple ${r.alive[1]}.` : r.share ? `Orange ${r.share[0]}%, Purple ${r.share[1]}%.` : `Hearts left: Orange ${r.hearts[0]}, Purple ${r.hearts[1]}.`;
-  return [`Team ${TEAMS[r.winner].name} wins!`, `${detail}${mine === null ? '' : mine === r.winner ? ' That\'s you!' : ' New teams next time.'}`];
+  const sides = r.teams.map((members, i) => (solo ? nameOf(members[0]) || TEAMS[i].name : TEAMS[i].name));
+  const each = (scores, unit = '') => sides.map((side, i) => `${side} ${scores[i]}${unit}`).join(', ');
+  const detail = r.alive ? (solo ? '' : `Still standing: ${each(r.alive)}.`)
+    : r.share ? `${each(r.share, '%')}.` : `Hearts left: ${each(r.hearts)}.`;
+  const after = mine === null ? '' : mine === r.winner ? ' That\'s you!' : solo ? '' : ' New teams next time.';
+  return [solo ? `${sides[r.winner]} wins!` : `Team ${sides[r.winner]} wins!`, `${detail}${after}`.trim()];
 }
 
 function didWin(r) {

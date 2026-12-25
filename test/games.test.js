@@ -169,3 +169,13 @@ test('bomber: kicks and own-bomb mishaps are counted once', () => {
   for (let i = 0; i < 20; i++) game.step(DT);
   assert.equal(a.stats.oops, 1);
 });
+
+test('up to 3 players everyone is alone, from 4 there are two teams', () => {
+  for (const Game of [Banana, Bomber, Brawl, Paint]) {
+    for (const [n, sides] of [[2, 2], [3, 3], [4, 2], [7, 2]]) {
+      const game = new Game(ids(n), { level: 1, failures: 0 });
+      assert.equal(game.teams.length, sides, `${Game.name} with ${n}`);
+      assert.deepEqual(game.teams.flat().sort((a, b) => a - b), ids(n));
+    }
+  }
+});

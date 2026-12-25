@@ -43,9 +43,10 @@ export class Brawl {
     const most = Math.max(...this.teams.map((t) => t.length));
     this.teams.forEach((members, team) => members.forEach((pid, i) => {
       const base = this.platforms[0];
-      const x = base.x + (team ? 1 : -1) * (18 + ((i + 0.5) / members.length) * (base.w / 2 - 26));
+      const share = base.w / this.teams.length;
+      const x = base.x - base.w / 2 + team * share + 8 + ((i + 0.5) / members.length) * (share - 16);
       Object.assign(this.players.get(pid), {
-        team, x, y: base.y, vx: 0, vy: 0, face: team ? -1 : 1, on: 0, airJump: true, upHeld: false,
+        team, x, y: base.y, vx: 0, vy: 0, face: x > base.x ? -1 : 1, on: 0, airJump: true, upHeld: false,
         stun: 0, wait: 0, swing: 0, hits: 0, alive: true, weapon: 'fist', uses: 0, wantHit: 0,
         weight: most / members.length, lastHit: -9, // the smaller team is harder to push
       });
@@ -231,9 +232,9 @@ export class Brawl {
       this.result = { stars: [...this.players.values()].map((p) => [p.pid, p.stars]), most };
       return;
     }
-    const alive = [0, 1].map((team) => [...this.players.values()].filter((p) => p.team === team && p.alive).length);
-    if (alive[0] && alive[1]) return;
-    this.winner = alive[0] ? 0 : alive[1] ? 1 : -1;
+    const standing = new Set([...this.players.values()].filter((p) => p.alive).map((p) => p.team));
+    if (standing.size > 1) return;
+    this.winner = standing.size ? [...standing][0] : -1;
     for (const p of this.players.values()) if (p.team === this.winner) p.stars++;
     this.pause = 2.5;
   }

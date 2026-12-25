@@ -8,10 +8,12 @@ Quick party games for phones. One person opens a room, everyone else scans the Q
 |---|---|---|
 | Rope Gang | Co-op, 1+ | Tied together, reach the goal, pull up whoever falls |
 | Family vs. Snake | Co-op, 1+ | Collect fruit, free the people the snake catches |
-| Banana Battle | 2 teams, 2+ | Everyone aims, then all bananas fly at once |
-| Bomb Squad | 2 teams, 2+ | Blow up crates and opponents, ghosts can fight their way back |
-| Stick Brawl | New teams every fight, 2+ | Push the others off a collapsing arena, 5 fights |
-| Paint War | 2 teams, 2+ | Draw loops to claim ground, most area after 80 seconds wins |
+| Banana Battle | 2+ | Everyone aims, then all bananas fly at once |
+| Bomb Squad | 2+ | Blow up crates and opponents, ghosts can fight their way back |
+| Stick Brawl | 2+ | Push the others off a collapsing arena, 5 fights |
+| Paint War | 2+ | Draw loops to claim ground, most area after 80 seconds wins |
+
+In Banana Battle, Bomb Squad, Stick Brawl and Paint War, up to 3 players play all against all; from 4 they are split into two random teams.
 
 There are 90 room numbers. A room is given back once it has been empty for about half an hour. Anyone who knows the address could guess a number and join.
 

@@ -1,4 +1,4 @@
-import { TEAMS, circle, createBooms, createCountdown, createLooks, createTimeline, drawStick, face, label, line, teamOf } from '../draw.js';
+import { TEAMS, circle, createBooms, createCountdown, createLooks, createTimeline, drawStick, face, label, line, isSolo, teamOf, youAre } from '../draw.js';
 import { play } from '../sound.js';
 
 export function createView(stage) {
@@ -91,11 +91,12 @@ export function createView(stage) {
     const { winner } = now.shot;
     let message = '', sub = '';
     if (winner !== null) {
-      message = winner < 0 ? 'Everybody fell!' : `Team ${TEAMS[winner].name} wins!`;
+      message = winner < 0 ? 'Everybody fell!'
+        : isSolo(setup.teams) ? `${nameOf(setup.teams[winner][0]) || TEAMS[winner].name} wins!` : `Team ${TEAMS[winner].name} wins!`;
       sub = winner >= 0 && myTeam === winner ? 'You get a star ★' : '';
     } else if (clock < 1) {
       message = myTeam === null || count ? '' : `You are ${TEAMS[myTeam].name}`;
-      if (count && myTeam !== null) sub = `You are team ${TEAMS[myTeam].name}`;
+      if (count && myTeam !== null) sub = youAre(setup.teams, myTeam);
     } else if (me && !me.rest[0]) message = 'You\'re out!';
     return { title: `Fight ${setup.fight} of ${setup.fights}`, left: 27 - t, low: 6, message, sub, count, playing: !!me };
   }

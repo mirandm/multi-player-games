@@ -1,5 +1,5 @@
 import { tally } from './awards.js';
-import { splitTeams } from './teams.js';
+import { best, splitTeams } from './teams.js';
 
 const HEIGHT = 640;
 const FLOOR = HEIGHT - 14;
@@ -31,12 +31,13 @@ export class Banana {
     const most = Math.max(...this.teams.map((t) => t.length));
     this.players = new Map();
     this.teams.forEach((members, team) => members.forEach((pid, i) => {
-      const x = 16 + ((i + 0.5) / members.length) * (this.width / 2 - 40) + team * (this.width / 2 + 8);
+      const share = this.width / this.teams.length;
+      const x = team * share + 16 + ((i + 0.5) / members.length) * (share - 32);
       // A team that is one short gets the missing hearts.
       const extra = i < most - members.length ? 2 : 0;
       this.players.set(pid, {
         pid, team, x, y: this.roof(x), vy: 0, hearts: 2 + extra, ready: false, hit: false, kind: 'normal',
-        ax: team ? -0.42 : 0.42, ay: -0.5,
+        ax: x < this.width / 2 ? 0.42 : -0.42, ay: -0.5,
       });
     }));
     this.startAiming(14);
@@ -159,7 +160,7 @@ export class Banana {
     this.holes.push(hole);
     this.booms.push(hole);
     tally(b.by, 'holes');
-    if (b.x < this.width / 2 === (b.team === 0)) tally(b.by, 'own');
+    if (this.teams.length === 2 && b.x < this.width / 2 === (b.team === 0)) tally(b.by, 'own');
     for (const p of this.players.values()) {
       if (p.team === b.team || p.hearts <= 0 || p.hit) continue;
       if (Math.hypot(p.x - b.x, p.y - 12 - b.y) > r + 9) continue;
@@ -172,10 +173,10 @@ export class Banana {
   }
 
   endVolley() {
-    const hearts = [0, 0];
+    const hearts = this.teams.map(() => 0);
     for (const p of this.players.values()) hearts[p.team] += Math.max(0, p.hearts);
-    if (hearts[0] && hearts[1] && this.volley < VOLLEYS) return this.startAiming(10);
-    this.result = { winner: hearts[0] === hearts[1] ? null : hearts[0] > hearts[1] ? 0 : 1, teams: this.teams, hearts };
+    if (hearts.filter(Boolean).length > 1 && this.volley < VOLLEYS) return this.startAiming(10);
+    this.result = { winner: best(hearts), teams: this.teams, hearts };
   }
 
   setup() {

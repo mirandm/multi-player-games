@@ -1,4 +1,4 @@
-import { TEAMS, circle, createBooms, createCountdown, createTimeline, drawScoreBar, drawStick, face, label, line, teamOf } from '../draw.js';
+import { TEAMS, circle, createBooms, createCountdown, createTimeline, drawScoreBar, drawStick, face, label, line, teamOf, youAre } from '../draw.js';
 import { play } from '../sound.js';
 
 const WALLS = ['#d96c5f', '#4f9d95', '#d9a24e', '#6a78c0', '#b8637f'];
@@ -67,7 +67,7 @@ export function createView(stage) {
     for (const s of [-1, 1]) circle(g, p.x + s * 11, y - 21, 4.5, fur);
     circle(g, p.x, y - 21, 11, fur);
     circle(g, p.x, y - 19, 8, ghost ? '#fff' : '#e9bd8f');
-    face(g, p.x, y - 20, 9, team ? -0.7 : 0.7, 0, ghost);
+    face(g, p.x, y - 20, 9, p.x < setup.width / 2 ? 0.7 : -0.7, 0, ghost);
     g.globalAlpha = 1;
     label(g, name, p.x, y - 48, isMe, 11);
     for (let i = 0; i < lives; i++) circle(g, p.x + (i - (lives - 1) / 2) * 9, y - 40, 3.4, '#ff5a6b');
@@ -99,7 +99,7 @@ export function createView(stage) {
     }
     if (me && phase === 'aim' && now.time > 0) {
       if (Math.hypot(dir.x, dir.y) > 0.12) aim = { ...dir };
-      const a = aim ?? { x: myTeam ? -0.42 : 0.42, y: -0.5 };
+      const a = aim ?? { x: me.x < setup.width / 2 ? 0.42 : -0.42, y: -0.5 };
       let x = me.x, y = me.rest[0] > 0 ? myY - 26 : 70, vx = a.x * setup.speed, vy = a.y * setup.speed;
       // Only the start of the path is shown, the rest is up to you and the wind.
       for (let i = 0; i < 11; i++) {
@@ -111,9 +111,9 @@ export function createView(stage) {
     booms.draw(g);
     g.restore();
 
-    const left = [0, 0];
+    const left = setup.teams.map(() => 0);
     for (const p of now.p.values()) left[teamOf(setup.teams, p.id) ?? 0] += Math.max(0, p.rest[0]);
-    drawScoreBar(stage, ...left);
+    drawScoreBar(stage, left);
     drawWind(now.shot.wind);
     if (phase === 'aim') drawStick(g, stick, 120);
 
@@ -121,7 +121,7 @@ export function createView(stage) {
     let message = '';
     if (phase === 'aim' && !count && me) message = me.rest[1] ? 'Waiting for the others' : now.shot.left < 4 ? `${Math.ceil(now.shot.left)}` : 'Aim!';
     let sub = '';
-    if (me && phase === 'aim') sub = count ? `You are team ${TEAMS[myTeam].name}` : me.rest[1] ? '' : KINDS[me.rest[2]];
+    if (me && phase === 'aim') sub = count ? youAre(setup.teams, myTeam) : me.rest[1] ? '' : KINDS[me.rest[2]];
     return { title: `Volley ${now.shot.volley} of ${setup.volleys}`, left: now.shot.left, low: 4, message, sub, count, playing: !!me };
   }
 

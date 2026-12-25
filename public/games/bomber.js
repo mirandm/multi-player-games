@@ -1,4 +1,4 @@
-import { TEAMS, blob, circle, createCountdown, createLooks, createTimeline, drawStick, edgeArrow, label, line, teamOf } from '../draw.js';
+import { TEAMS, blob, circle, createCountdown, createLooks, createTimeline, drawStick, edgeArrow, label, line, isSolo, teamOf, youAre } from '../draw.js';
 import { play } from '../sound.js';
 
 const PILLAR = 1, CRATE = 2, STONE = 3, ITEM = 10;
@@ -117,21 +117,21 @@ export function createView(stage) {
       const ratio = g.getTransform().a;
       const foes = players.filter((p) => !p.rest[0] && teamOf(setup.teams, p.id) !== myTeam)
         .sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
-      if (foes[0]) edgeArrow(stage, (matrix.a * foes[0].x + matrix.e) / ratio, (matrix.d * foes[0].y + matrix.f) / ratio, TEAMS[1 - myTeam].color);
+      if (foes[0]) edgeArrow(stage, (matrix.a * foes[0].x + matrix.e) / ratio, (matrix.d * foes[0].y + matrix.f) / ratio, TEAMS[teamOf(setup.teams, foes[0].id)].color);
     }
     drawStick(g, stick, 46);
 
-    const alive = [0, 1].map((t) => players.filter((p) => teamOf(setup.teams, p.id) === t && !p.rest[0]).length);
+    const alive = setup.teams.map((_, t) => players.filter((p) => teamOf(setup.teams, p.id) === t && !p.rest[0]).length);
     const count = countdown(now.time), time = Math.max(0, now.time) / 1000;
     let message = '', sub = '';
-    if (count) sub = me ? `You are team ${TEAMS[myTeam].name}` : '';
+    if (count) sub = me ? youAre(setup.teams, myTeam) : '';
     else if (time < 0.9) message = 'Go!';
     else if (me?.rest[0]) {
       message = 'You are a ghost!';
       sub = time < setup.closing ? (me.rest[5] > 0 ? 'Next bomb in a moment' : 'Hit an enemy to come back') : 'Help your team from outside';
     } else if (me?.rest[1]) message = 'Oops, your own bomb!';
     else if (time > setup.closing - 2 && time < setup.closing + 3) message = 'The walls are closing in!';
-    return { title: `Orange ${alive[0]} : ${alive[1]} Purple`, left: setup.closed - time, low: setup.closed - setup.closing, message, sub, count, playing: !!me };
+    return { title: isSolo(setup.teams) ? `${alive.filter(Boolean).length} still in` : `Orange ${alive[0]} : ${alive[1]} Purple`, left: setup.closed - time, low: setup.closed - setup.closing, message, sub, count, playing: !!me };
   }
 
   return {
