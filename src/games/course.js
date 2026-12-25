@@ -22,8 +22,9 @@ const SECTIONS = {
     return y - 200;
   },
   sweeper(c, y, speed) {
-    c.platforms.push({ x: 0, y: y - 130, w: 320, h: 264 });
-    c.sweepers.push({ x: 0, y: y - 130, reach: 115, phase: phase(), speed: side() * 1.1 * speed });
+    // The bar is longer than the platform is wide: jump over it or fly off.
+    c.platforms.push({ x: 0, y: y - 130, w: 210, h: 264 });
+    c.sweepers.push({ x: 0, y: y - 130, reach: 125, phase: phase(), speed: side() * 1.45 * speed });
     return y - 260;
   },
   stones(c, y) {
@@ -55,20 +56,20 @@ export function buildCourse(level) {
   if (level >= 2) names.push('stones', 'slider');
   if (level >= 3) names.push('balls', 'ferry');
 
-  const addCheckpoint = (y, w, h) => {
-    const platform = { x: 0, y: y - h / 2, w, h, checkpoint: true };
+  const addRest = (y, w, h, checkpoint) => {
+    const platform = { x: 0, y: y - h / 2, w, h, checkpoint };
     course.platforms.push(platform);
-    course.checkpoints.push(platform);
+    if (checkpoint) course.checkpoints.push(platform);
     return y - h;
   };
 
   course.sections = Math.min(15, 7 + level);
-  let y = addCheckpoint(100, 340, 200);
+  let y = addRest(100, 340, 200, true);
   let previous = null;
   for (let i = 0; i < course.sections; i++) {
     const name = i === 0 ? 'gap' : pick(names.filter((n) => n !== previous));
     y = SECTIONS[name](course, y, speed);
-    if (i < course.sections - 1) y = addCheckpoint(y, 240, 100);
+    if (i < course.sections - 1) y = addRest(y, 240, 100, i % 2 === 1); // falling costs up to two sections
     previous = name;
   }
   course.goal = { x: 0, y: y - 100, w: 340, h: 200, goal: true };

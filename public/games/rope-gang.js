@@ -35,6 +35,7 @@ export function createView(stage) {
     const platforms = setup.course.platforms.map((p) => platformAt(p, now.hazard)).filter((p) => near(p.y));
     for (const p of platforms) box(p, 16, p.move ? '#7a4d2b' : '#5b6b45');
     for (const p of platforms) box(p, 0, p.goal ? '#ffe08a' : p.checkpoint ? '#9fdc7a' : p.move ? '#d9a066' : '#7cc861');
+    for (const p of platforms) if (p.checkpoint) drawFlag(p);
     if (near(setup.course.goal.y)) drawGoal(setup.course.goal);
     setup.course.gates.forEach((gate, i) => near(gate.y) && drawGate(gate, now.gates[i]));
 
@@ -86,6 +87,14 @@ export function createView(stage) {
       g.fillStyle = (r + c) % 2 ? '#fff' : '#2b3a4a';
       g.fillRect(-160 + c * size, y + r * size, size, size);
     }
+  }
+
+  function drawFlag(p) {
+    const x = p.x - p.w / 2 + 16, y = p.y + p.h / 2 - 12;
+    g.fillStyle = '#5a3b1e';
+    g.fillRect(x, y - 38, 4, 38);
+    g.fillStyle = '#ff6b5e';
+    g.beginPath(); g.moveTo(x + 4, y - 38); g.lineTo(x + 26, y - 30); g.lineTo(x + 4, y - 21); g.fill();
   }
 
   function drawGate(gate, open) {
@@ -140,6 +149,13 @@ export function createView(stage) {
   function drawPlayer(p, isMe) {
     const hanging = p.state === HANG;
     blob(g, { ...p, lift: lift(p), r: RADIUS * (hanging ? 0.88 : 1), color: colorOf(p.pid), scared: hanging, shadow: !hanging, isMe });
+    if (!hanging) return;
+    // Time left until they let go.
+    g.lineCap = 'round';
+    for (const [color, width, part] of [['#14324a', 8, 1], [p.air < 0.4 ? '#ff5a4a' : '#ffd23f', 5, p.air]]) {
+      g.strokeStyle = color; g.lineWidth = width;
+      g.beginPath(); g.arc(p.x, p.y - lift(p), RADIUS + 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * part); g.stroke();
+    }
   }
 
   function drawName(p, isMe) {
@@ -166,8 +182,8 @@ export function createView(stage) {
     let message = '';
     if (count) message = '';
     else if (now.time < 900) message = 'Go!';
-    else if (me?.state === HANG) message = mates.length > 1 ? 'Hold on! Climb back' : 'Whoops!';
-    else if (mates.some((pid) => now.players.get(pid)?.state === HANG)) message = 'Pull them up!';
+    else if (me?.state === HANG) message = mates.length > 1 ? 'Hold on!' : 'Whoops!';
+    else if (mates.some((pid) => now.players.get(pid)?.state === HANG)) message = 'Pull! Walk away from the edge';
     else if (setup.ropes.length > 1 && now.home) message = `${now.home} of ${setup.ropes.length} ropes are there`;
     return { title: `Level ${setup.level}`, left: setup.limit - Math.max(0, now.time) / 1000, message, count, playing: !!me };
   }

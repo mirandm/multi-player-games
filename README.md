@@ -14,7 +14,7 @@ Quick party games for phones. One person opens a room, everyone else scans the Q
 
 There are 90 room numbers. A room is given back once it has been empty for about half an hour. Anyone who knows the address could guess a number and join.
 
-**Rope Gang** (co-op): groups of 3-4 are tied together and have to reach the goal. Whoever falls hangs on the rope until the others pull them up. If a whole rope falls, it restarts at the last checkpoint and the obstacles slow down a little. A round is won only when every rope has arrived.
+**Rope Gang** (co-op): groups of 3-4 are tied together and have to reach the goal. Whoever falls can't climb back alone: the others have about 7 seconds to pull them up by walking away, and get dragged to the edge if they don't. Otherwise the whole rope restarts at the last flag, and the obstacles slow down a little. A round is won only when every rope has arrived.
 
 Drag to walk, tap to jump. On a laptop: arrow keys and space.
 

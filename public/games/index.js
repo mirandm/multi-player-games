@@ -7,7 +7,7 @@ import { createView as snake } from './snake.js';
 export const GAMES = {
   'rope-gang': {
     name: 'Rope Gang', icon: '🧗', kind: 'All together', min: 1, levels: true, button: 'Jump', createView: ropeGang,
-    how: 'Drag to walk, tap to jump. If a friend falls, they hang on the rope: walk away from the edge to pull them up.',
+    how: 'Drag to walk, tap to jump. If a friend falls, quickly walk away from the edge to pull them up. If they let go, the whole rope goes back to the last flag. Jump over the spinning bar!',
   },
   snake: {
     name: 'Family vs. Snake', icon: '🐍', kind: 'All together', min: 1, levels: true, button: 'Jump', createView: snake,

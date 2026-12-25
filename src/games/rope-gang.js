@@ -4,7 +4,8 @@ import { buildCourse } from './course.js';
 import { shuffle } from './teams.js';
 
 const WALK = 165;
-const CLIMB = 60;
+const DANGLE = 8; // hanging people can hardly move, the others have to pull
+const HOLD = 7; // seconds until a hanging player lets go and the whole rope falls
 const GROUND = 0, AIR = 1, HANG = 2;
 const EDGE = 5; // forgiveness at platform edges
 const COUNTDOWN = 3;
@@ -38,7 +39,7 @@ export class RopeGang {
     this.ropes.forEach((rope, r) => rope.members.forEach((pid, i) => {
       this.players.set(pid, {
         pid, x: (r - (count - 1) / 2) * 62, y: 50 - i * 32, vx: 0, vy: 0, ix: 0, iy: 0,
-        state: GROUND, air: 0, wantJump: 0, stun: 0, safe: 1, hung: 0, platform: null,
+        state: GROUND, air: 0, wantJump: 0, stun: 0, safe: 1, hung: 0, platform: null, load: 1,
       });
     }));
   }
@@ -46,6 +47,10 @@ export class RopeGang {
   // The more often the group falls, the slower the obstacles and the weaker the pull.
   get ease() {
     return Math.max(0.5, 1 - this.wipes * 0.06);
+  }
+
+  get hold() {
+    return HOLD / this.ease;
   }
 
   input(pid, x, y) {
@@ -90,7 +95,7 @@ export class RopeGang {
         if (under?.checkpoint && under.y < rope.checkpoint.y) rope.checkpoint = under;
       }
       rope.lost = chain.every((p) => p.state === HANG) ? rope.lost + dt : 0;
-      if (rope.lost > 0.6) this.respawn(rope, chain);
+      if (rope.lost > 0.6 || chain.some((p) => p.hung > this.hold)) this.respawn(rope, chain);
       rope.home = chain.every((p) => p.state === GROUND && this.course.platforms[p.platform]?.goal);
     });
 
@@ -126,8 +131,8 @@ export class RopeGang {
 
     if (p.state !== HANG) tallyWalk(p, dt);
 
-    const speed = p.state === HANG ? CLIMB : WALK;
-    const grip = p.stun > 0 ? 2 : p.state === AIR ? 4 : 12;
+    const speed = p.state === HANG ? DANGLE : WALK * p.load;
+    const grip = p.stun > 0 ? 2 : p.state === AIR ? 9 : 12;
     p.vx += (p.ix * speed - p.vx) * Math.min(1, grip * dt);
     p.vy += (p.iy * speed - p.vy) * Math.min(1, grip * dt);
     p.x += p.vx * dt;
@@ -143,42 +148,50 @@ export class RopeGang {
       if (Math.hypot(dx - along * ax, dy - along * ay) > RADIUS + 5) continue;
       // Throw in the direction the bar moves at this point.
       const turn = Math.sign(s.speed) * (along < 0 ? -1 : 1);
-      this.knock(p, -ay * turn, ax * turn);
+      this.knock(p, -ay * turn, ax * turn, 430);
     }
     for (const b of this.course.balls) {
       const at = ballAt(b, this.hazardTime);
       const dx = p.x - at.x, dy = p.y - at.y;
       const d = Math.hypot(dx, dy) || 1;
-      if (d < RADIUS + b.r) this.knock(p, dx / d, dy / d);
+      if (d < RADIUS + b.r) this.knock(p, dx / d, dy / d, 380);
     }
   }
 
-  knock(p, dx, dy) {
+  knock(p, dx, dy, force) {
     tally(p, 'bumps');
-    p.vx = dx * 250;
-    p.vy = dy * 250;
-    p.stun = 0.35;
-    p.safe = 0.5;
+    p.vx = dx * force;
+    p.vy = dy * force;
+    p.stun = 0.5;
+    p.safe = 1;
   }
 
   pullOnRope(chain, dt) {
     const hanging = chain.filter((p) => p.state === HANG).length;
-    const standing = chain.length - hanging;
-    if (hanging && standing) {
-      const drag = 40 * Math.min(1.5, hanging / standing) * this.ease * dt;
-      chain.forEach((p, i) => {
-        if (p.state !== GROUND) return;
-        for (const other of [chain[i - 1], chain[i + 1]]) {
-          if (other?.state !== HANG) continue;
-          const d = Math.hypot(other.x - p.x, other.y - p.y) || 1;
-          p.x += ((other.x - p.x) / d) * drag;
-          p.y += ((other.y - p.y) / d) * drag;
+    const drag = 62 * Math.min(1.6, hanging / Math.max(1, chain.length - hanging)) * this.ease * dt;
+    chain.forEach((p, i) => {
+      p.load = 1;
+      if (p.state !== GROUND) return;
+      for (const other of [chain[i - 1], chain[i + 1]]) {
+        if (other?.state !== HANG) continue;
+        const d = Math.hypot(other.x - p.x, other.y - p.y) || 1;
+        const dx = (other.x - p.x) / d, dy = (other.y - p.y) / d;
+        p.load = 0.6;
+        if (p.stun <= 0 && p.ix * dx + p.iy * dy < -0.3) {
+          // Walking away from a hanging friend pulls them in.
+          const pull = Math.min(d, 85 * dt);
+          other.x -= dx * pull;
+          other.y -= dy * pull;
+        } else {
+          // Anybody else next to them is dragged towards the edge.
+          p.x += dx * drag;
+          p.y += dy * drag;
         }
-      });
-    }
+      }
+    });
 
     // People who stand still or hang are easy to pull; people who walk are not.
-    const give = chain.map((p) => (p.state === HANG ? 4 : p.state === AIR ? 2 : Math.hypot(p.ix, p.iy) < 0.1 ? 2.5 : 1));
+    const give = chain.map((p) => (p.state === HANG ? 3 : p.state === AIR ? 2 : Math.hypot(p.ix, p.iy) < 0.1 ? 2.5 : 1));
     for (let pass = 0; pass < 6; pass++) {
       for (let i = 1; i < chain.length; i++) {
         const a = chain[i - 1], b = chain[i];
@@ -244,11 +257,19 @@ export class RopeGang {
           if (mate?.state === GROUND) tally(mate, 'saves');
         }
       }
+      if (p.state === HANG) {
+        // Set down a step away from the edge, so they don't slip off again at once.
+        const f = platforms[under];
+        const inside = (v, middle, size) => Math.max(middle - size / 2 + 12, Math.min(middle + size / 2 - 12, v));
+        p.x = inside(p.x, f.x, f.w);
+        p.y = inside(p.y, f.y, f.h);
+        p.vx = p.vy = 0;
+      }
       p.state = GROUND;
       p.platform = under;
       p.hung = 0;
     } else {
-      if (p.state !== HANG) tally(p, 'falls');
+      if (p.hung <= 0.3 && p.hung + dt > 0.3) tally(p, 'falls');
       p.state = HANG;
       p.platform = null;
       p.hung += dt;
@@ -290,7 +311,7 @@ export class RopeGang {
       gates: this.gates.map((g) => (g.open ? 1 : 0)),
       home: this.ropes.filter((rope) => rope.home).length,
       p: [...this.players.values()].map((p) =>
-        [p.pid, round1(p.x), round1(p.y), p.state, p.state === AIR ? round1(p.air / AIR_TIME) : 0]),
+        [p.pid, round1(p.x), round1(p.y), p.state, p.state === AIR ? round1(p.air / AIR_TIME) : p.state === HANG ? Math.max(0, Math.round((1 - p.hung / this.hold) * 100) / 100) : 0]),
     };
   }
 }
