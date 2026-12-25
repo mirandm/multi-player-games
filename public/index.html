@@ -34,11 +34,15 @@
     <button class="big">I'm in!</button>
   </form>
   <button id="watch" class="link">Use this screen as the TV instead</button>
+  <div class="pass-on">
+    <canvas class="qr" width="0" height="0"></canvas>
+    <p>Let the next person scan this</p>
+  </div>
 </main>
 
 <main id="lobby" class="screen" hidden>
   <section class="invite">
-    <canvas id="qr" width="0" height="0"></canvas>
+    <canvas id="qr" class="qr" width="0" height="0"></canvas>
     <div>
       <p class="room-label">Room <b class="room-code"></b></p>
       <p id="invite-text"></p>
@@ -63,6 +67,10 @@
     <p id="result-text"></p>
   </header>
   <ul id="awards"></ul>
+  <div class="pass-on">
+    <canvas class="qr" width="0" height="0"></canvas>
+    <p>Room <b class="room-number"></b>. Scan to join the next round.</p>
+  </div>
   <footer>
     <div id="summary-buttons">
       <button id="again" class="big"></button>

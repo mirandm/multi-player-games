@@ -61,15 +61,17 @@ function drawQr() {
   qr.addData(`${location.origin}/${code}`);
   qr.make();
   const n = qr.getModuleCount(), cell = 8, margin = 3;
-  const canvas = $('qr');
-  canvas.width = canvas.height = (n + margin * 2) * cell;
-  const g = canvas.getContext('2d');
-  g.fillStyle = '#fff';
-  g.fillRect(0, 0, canvas.width, canvas.height);
-  g.fillStyle = '#000';
-  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
-    if (qr.isDark(r, c)) g.fillRect((c + margin) * cell, (r + margin) * cell, cell, cell);
+  for (const canvas of document.querySelectorAll('.qr')) {
+    canvas.width = canvas.height = (n + margin * 2) * cell;
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, canvas.width, canvas.height);
+    g.fillStyle = '#000';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+      if (qr.isDark(r, c)) g.fillRect((c + margin) * cell, (r + margin) * cell, cell, cell);
+    }
   }
+  for (const el of document.querySelectorAll('.room-number')) el.textContent = code;
   $('invite-text').textContent = `Scan the code, or open ${location.host} and enter the number.`;
 }
 
@@ -194,7 +196,7 @@ function resultTexts(r) {
   }
   if (r.winner === null) return ['It\'s a draw!', 'Nobody has to do the dishes. Or everybody.'];
   const mine = teamOf(r.teams, myPid);
-  const detail = r.share ? `Orange ${r.share[0]}%, Purple ${r.share[1]}%.` : `Hearts left: Orange ${r.hearts[0]}, Purple ${r.hearts[1]}.`;
+  const detail = r.alive ? `Still standing: Orange ${r.alive[0]}, Purple ${r.alive[1]}.` : r.share ? `Orange ${r.share[0]}%, Purple ${r.share[1]}%.` : `Hearts left: Orange ${r.hearts[0]}, Purple ${r.hearts[1]}.`;
   return [`Team ${TEAMS[r.winner].name} wins!`, `${detail}${mine === null ? '' : mine === r.winner ? ' That\'s you!' : ' New teams next time.'}`];
 }
 

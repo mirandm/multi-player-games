@@ -32,6 +32,16 @@ const AWARDS = {
     ['lost', 1, '🛰️', 'Space programme', (n) => `Sent ${many(n, 'banana')} out of the picture. Greetings from orbit.`],
     ['ghostHits', 1, '👻', 'Party ghost', (n) => `Hit ${many(n, 'monkey')} from the afterlife. Boo!`],
   ],
+  bomber: [
+    ['hits', 1, '💥', 'Bomb expert', (n) => `Caught ${many(n, 'opponent')}. Please keep away from the kitchen.`],
+    ['crates', 6, '📦', 'Unboxing star', (n) => `Opened ${many(n, 'crate')}. No scissors needed.`],
+    ['oops', 1, '🙈', 'Own worst enemy', (n) => `Got surprised by a homemade bomb ${times(n)}. It had such a short fuse.`],
+    ['items', 2, '🛍️', 'Shopping spree', (n) => `Collected ${many(n, 'extra')}. Cash or card?`],
+    ['comebacks', 1, '🧟', 'Back from beyond', (n) => `Returned from the ghosts ${times(n)}. It was boring over there.`],
+    ['chickens', 1, '🐔', 'Poultry farmer', (n) => `Released ${many(n, 'chicken')}. The eggs are ticking.`],
+    ['kicks', 1, '⚽', 'Striker', (n) => `Kicked away ${many(n, 'bomb')}. The national team has called.`],
+    ['bombs', 5, '🎆', 'Fireworks fan', (n) => `Laid ${many(n, 'bomb')}. Happy New Year!`],
+  ],
   brawl: [
     ['pushes', 3, '🥊', 'Pushy person', (n) => `Landed ${many(n, 'hit')}. Nothing personal, of course.`],
     ['ouch', 3, '🏓', 'Ping-pong ball', (n) => `Got hit ${times(n)} and kept bouncing.`],

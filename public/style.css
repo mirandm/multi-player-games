@@ -50,6 +50,10 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-off
 .link { background: none; box-shadow: none; color: var(--soft); font: inherit; text-decoration: underline; padding: 10px; }
 .link:active { box-shadow: none; }
 
+.pass-on { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; color: var(--soft); font-size: 15px; }
+.pass-on .qr { width: 132px; height: 132px; border-radius: 12px; background: #fff; image-rendering: pixelated; }
+.pass-on b { color: var(--sun); }
+
 .room-label { font-size: 20px; color: var(--soft); }
 .room-code { display: block; font-size: 60px; line-height: 1; color: var(--sun); letter-spacing: .06em; }
 .invite { display: flex; gap: 18px; align-items: center; }

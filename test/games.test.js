@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { giveAwards } from '../src/games/awards.js';
 import { Banana } from '../src/games/banana.js';
+import { Bomber } from '../src/games/bomber.js';
 import { Brawl } from '../src/games/brawl.js';
 import { Paint } from '../src/games/paint.js';
 import { Snake } from '../src/games/snake.js';
@@ -30,6 +31,17 @@ const bots = {
       game.jump(p.pid);
     }
   },
+  bomber(game, p) {
+    const [c, r] = game.cellOf(p);
+    if (!p.ghost) assert.ok(game.open(c, r), 'nobody walks into a wall');
+    const danger = (x, y) => game.bombs.some((b) => (b.c === x && Math.abs(b.r - y) <= b.range) || (b.r === y && Math.abs(b.c - x) <= b.range));
+    if (danger(c, r) || Math.random() < 0.08) {
+      const ways = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => game.free(c + dx, r + dy));
+      const [dx, dy] = ways.find(([dx, dy]) => !danger(c + dx, r + dy)) ?? ways[Math.floor(Math.random() * ways.length)] ?? [rnd(), rnd()];
+      game.input(p.pid, dx, dy);
+    }
+    if (Math.random() < 0.05) game.jump(p.pid);
+  },
   brawl(game, p) {
     const foe = [...game.players.values()].find((q) => q.team !== p.team && q.alive);
     if (Math.random() < 0.1) game.input(p.pid, foe && Math.random() < 0.7 ? Math.sign(foe.x - p.x) : rnd(), Math.random() < 0.4 ? -1 : 0);
@@ -50,7 +62,7 @@ const bots = {
   },
 };
 
-for (const [name, Game, limit] of [['banana', Banana, 150], ['brawl', Brawl, 190], ['paint', Paint, 90], ['snake', Snake, 110]]) {
+for (const [name, Game, limit] of [['banana', Banana, 150], ['bomber', Bomber, 92], ['brawl', Brawl, 190], ['paint', Paint, 90], ['snake', Snake, 110]]) {
   test(`${name}: always ends, for every group size`, (t) => {
     let seconds = 0, runs = 0;
     const wins = {}, seen = {};
@@ -97,4 +109,63 @@ test('paint: closing a loop fills the inside, crossing an enemy line sends them 
   game.enter(b, cell(c, r + dir * 8));
   assert.ok(a.out > 0);
   assert.equal(game.trail[cell(c, r + dir * 8)], b.pid);
+});
+
+function bomberMap() {
+  const game = new Bomber([1, 2]);
+  game.grid = game.grid.map((v) => (v === 2 ? 0 : v));
+  game.time = 0;
+  const [a, b] = game.players.values();
+  return { game, a, b };
+}
+const put = (p, c, r) => Object.assign(p, { x: (c + 0.5) * 40, y: (r + 0.5) * 40 });
+
+test('bomber: steers around corners even when the thumb is off by half a cell', () => {
+  const { game, a } = bomberMap();
+  put(a, 0, 4);
+  a.y -= 17; // on the way past the opening in row 4
+  game.input(a.pid, 1, 0);
+  for (let i = 0; i < 30; i++) game.step(DT);
+  assert.equal(game.cellOf(a)[1], 4);
+  assert.ok(a.x > 80);
+});
+
+test('bomber: own bomb only stuns, enemy bomb makes a ghost, a ghost can come back', () => {
+  const { game, a, b } = bomberMap();
+  const c = new Bomber([1, 2, 3, 4]);
+  put(a, 0, 6); put(b, 8, 0);
+  game.jump(a.pid);
+  for (let i = 0; i < 75; i++) game.step(DT);
+  assert.ok(a.stun > 0 && !a.ghost);
+
+  c.grid = c.grid.map((v) => (v === 2 ? 0 : v));
+  c.time = 0;
+  const [p, mate] = c.teams[0].map((pid) => c.players.get(pid)), [foe, foe2] = c.teams[1].map((pid) => c.players.get(pid));
+  put(p, 0, 6); put(mate, 1, 6); put(foe, 0, 7); put(foe2, 8, 0);
+  c.jump(p.pid);
+  for (let i = 0; i < 75; i++) c.step(DT);
+  assert.ok(foe.ghost && !mate.ghost && !mate.stun, 'only the enemy is out');
+
+  p.safe = 0;
+  c.explode({ by: foe, team: foe.team, kind: 'small', c: c.cellOf(p)[0], r: c.cellOf(p)[1], range: 1, id: 999 });
+  c.step(DT);
+  assert.ok(p.ghost && !foe.ghost, 'the ghost swapped places');
+});
+
+test('bomber: kicks and own-bomb mishaps are counted once', () => {
+  const { game, a } = bomberMap();
+  put(a, 0, 6);
+  a.kick = true;
+  const bomb = (c, r, id) => ({ id, by: a, team: a.team, kind: 'bomb', c, r, x: (c + 0.5) * 40, y: (r + 0.5) * 40, fuse: 9, range: 2, slide: null, fly: 0 });
+  game.bombs = [bomb(1, 6, 1), bomb(2, 6, 2)];
+  game.input(a.pid, 1, 0);
+  for (let i = 0; i < 30; i++) game.step(DT);
+  assert.equal(a.stats?.kicks ?? 0, 0, 'a blocked bomb does not move');
+
+  game.bombs = [];
+  game.input(a.pid, 0, 0);
+  game.explode(bomb(0, 6, 3));
+  game.explode(bomb(0, 6, 4));
+  for (let i = 0; i < 20; i++) game.step(DT);
+  assert.equal(a.stats.oops, 1);
 });

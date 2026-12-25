@@ -1,4 +1,5 @@
 import { createView as banana } from './banana.js';
+import { createView as bomber } from './bomber.js';
 import { createView as brawl } from './brawl.js';
 import { createView as paint } from './paint.js';
 import { createView as ropeGang } from './rope-gang.js';
@@ -17,6 +18,10 @@ export const GAMES = {
     name: 'Banana Battle', icon: '🍌', kind: '2 teams', min: 2, button: 'Throw', createView: banana,
     controls: { reach: 120, step: 0.012, hold: true },
     how: 'Drag in the direction you want to throw: further is stronger. Press Throw when you are ready, then all bananas fly at once. Watch the wind!',
+  },
+  bomber: {
+    name: 'Bomb Squad', icon: '💣', kind: '2 teams', min: 2, button: 'Bomb', createView: bomber,
+    how: 'Blow up crates, collect what is inside and catch the other team with your bombs. Bombs never hurt your own team, but your own bomb knocks you dizzy. Ghosts throw small bombs from outside: hit somebody and you are back.',
   },
   brawl: {
     name: 'Stick Brawl', icon: '🥊', kind: 'New teams every fight', min: 2, button: 'Hit', createView: brawl,
