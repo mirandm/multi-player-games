@@ -356,6 +356,23 @@ $('name-form').onsubmit = (event) => {
 };
 $('watch').onclick = () => enter(true);
 $('start').onclick = () => send({ t: 'start' });
+function leave() {
+  if (!confirm('Leave this room?')) return;
+  send({ t: 'leave' });
+  const ws = socket;
+  socket = null; // closed on purpose, so no reconnecting
+  ws?.close();
+  sessionStorage.removeItem(`role-${code}`);
+  wakeLock?.release();
+  code = room = view = round = myPid = null;
+  watching = false;
+  document.body.classList.remove('tv');
+  history.replaceState(null, '', '/');
+  notice('');
+  $('code').value = '';
+  show('home');
+}
+for (const button of document.querySelectorAll('.leave')) button.onclick = leave;
 $('again').onclick = () => send({ t: 'start' });
 $('other').onclick = () => send({ t: 'lobby' });
 $('stop').onclick = () => { if (confirm('End this round for everyone?')) send({ t: 'stop' }); };
