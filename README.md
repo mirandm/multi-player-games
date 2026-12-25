@@ -11,7 +11,7 @@ Quick party games for phones. One person opens a room, everyone else scans the Q
 | Banana Battle | 2+ | Everyone aims, then all bananas fly at once |
 | Bomb Squad | 2+ | Blow up crates and opponents, ghosts can fight their way back |
 | Stick Brawl | 2+ | Push the others off a collapsing arena, 5 fights |
-| Paint War | 2+ | Draw loops to claim ground, most area after 80 seconds wins |
+| Paint War | 2+ | Draw loops to claim ground, first to 60% wins (or most area after 80 seconds) |
 
 In Banana Battle, Bomb Squad, Stick Brawl and Paint War, up to 3 players play all against all; from 4 they are split into two random teams.
 

@@ -4,6 +4,7 @@ import { best, splitTeams } from './teams.js';
 const CELL = 16;
 const SPEED = 115, DASH = 200;
 const SECONDS = 80;
+const GOAL = 60; // percent of the map that wins the round at once
 const round1 = (n) => Math.round(n * 10) / 10;
 
 const record = (p, key, value) => { (p.stats ??= {})[key] = Math.max(p.stats[key] ?? 0, value); };
@@ -88,7 +89,12 @@ export class Paint {
       const cell = Math.floor(p.y / CELL) * this.cols + Math.floor(p.x / CELL);
       if (cell !== p.cell) this.enter(p, cell);
     }
-    if (this.time >= SECONDS) this.finish();
+    let reached = false;
+    if (this.captured) {
+      this.captured = false;
+      reached = Math.max(...this.share()) >= GOAL;
+    }
+    if (reached || this.time >= SECONDS) this.finish();
   }
 
   enter(p, cell) {
@@ -136,6 +142,7 @@ export class Paint {
       if (i < cols * (rows - 1)) visit(i + cols);
     }
     let taken = 0;
+    this.captured = true;
     const take = (i) => { taken++; this.owner[i] = mine; this.trail[i] = 0; this.dirty.add(i); };
     for (const cell of p.trail) take(cell);
     p.trail = [];
@@ -168,7 +175,10 @@ export class Paint {
   }
 
   setup() {
-    return { cols: this.cols, rows: this.rows, cell: CELL, seconds: SECONDS, teams: this.teams, runs: this.runs(this.owner.keys()) };
+    return {
+      cols: this.cols, rows: this.rows, cell: CELL, seconds: SECONDS, goal: GOAL, teams: this.teams, runs: this.runs(this.owner.keys()),
+      lines: [...this.players.values()].filter((p) => p.trail.length).map((p) => [p.pid, p.trail]),
+    };
   }
 
   snapshot() {

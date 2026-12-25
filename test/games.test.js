@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { giveAwards } from '../src/games/awards.js';
+import { outline } from '../public/games/outline.js';
 import { Banana } from '../src/games/banana.js';
 import { Bomber } from '../src/games/bomber.js';
 import { Brawl } from '../src/games/brawl.js';
@@ -178,4 +179,27 @@ test('up to 3 players everyone is alone, from 4 there are two teams', () => {
       assert.deepEqual(game.teams.flat().sort((a, b) => a - b), ids(n));
     }
   }
+});
+
+test('paint outline: one loop per area, one more per hole, every side exactly once', () => {
+  const shape = (rows) => outline(rows[0].length, rows.length, (i) => rows.join('')[i] === '#');
+  assert.equal(shape(['##', '##']).length, 1);
+  assert.equal(shape(['###', '#.#', '###']).length, 2);
+  assert.equal(shape(['#.#']).length, 2);
+  assert.equal(shape(['#.', '.#']).flat().length, 8);
+  assert.equal(shape(['###', '#.#', '###']).flat().length, 16);
+});
+
+test('paint: the first side to own 60% of the map wins at once', () => {
+  const game = new Paint([1, 2]);
+  const [a] = game.players.values();
+  game.time = 1;
+  game.owner.fill(a.team + 1, 0, Math.ceil(game.owner.length * 0.59));
+  game.captured = true;
+  game.step(DT);
+  assert.equal(game.result, null);
+  game.owner.fill(a.team + 1, 0, Math.ceil(game.owner.length * 0.61));
+  game.captured = true;
+  game.step(DT);
+  assert.equal(game.result.winner, a.team);
 });

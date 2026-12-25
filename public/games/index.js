@@ -30,6 +30,6 @@ export const GAMES = {
   paint: {
     name: 'Paint War', icon: '🎨', kind: 'Teams from 4', min: 2, button: 'Dash', createView: paint,
     controls: { reach: 40, step: 0.12, hold: true },
-    how: 'Leave your colour, draw a loop and come back: everything inside is yours. If an enemy crosses your open line, you start again at home.',
+    how: 'The first side with 60% of the map wins; after 80 seconds the biggest area does. Leave your colour, draw a loop and come back: everything inside is yours. If an enemy crosses your open line, you start again at home.',
   },
 };
