@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { giveAwards } from './games/awards.js';
 import { Banana } from './games/banana.js';
 import { Brawl } from './games/brawl.js';
 import { Paint } from './games/paint.js';
@@ -90,6 +91,10 @@ export class Room extends DurableObject {
       this.start();
     } else if (message.t === 'pick' && player.pid === this.hostPid() && this.phase !== 'play' && Object.hasOwn(GAMES, message.game)) {
       this.gameId = message.game;
+      this.broadcastRoom();
+    } else if (message.t === 'lobby' && player.pid === this.hostPid() && this.phase === 'result') {
+      this.phase = 'lobby';
+      this.result = null;
       this.broadcastRoom();
     } else if (message.t === 'stop' && player.pid === this.hostPid() && this.phase === 'play') {
       this.finish(null);
@@ -191,8 +196,8 @@ export class Room extends DurableObject {
 
   finish(result) {
     clearInterval(this.loop);
+    this.result = result && { ...result, game: this.gameId, awards: giveAwards(this.gameId, this.game.players) };
     this.game = null;
-    this.result = result && { ...result, game: this.gameId };
     this.phase = result ? 'result' : 'lobby';
     const progress = this.progress();
     if (result?.won) {

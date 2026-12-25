@@ -1,3 +1,4 @@
+import { tally } from './awards.js';
 import { splitTeams } from './teams.js';
 
 const HEIGHT = 640;
@@ -118,7 +119,7 @@ export class Banana {
       for (const turn of spread) {
         const cos = Math.cos(turn), sin = Math.sin(turn);
         this.bananas.push({
-          id: this.nextId++, team: p.team, kind: p.kind, bounces: p.kind === 'bouncy' ? 2 : 0, age: 0,
+          id: this.nextId++, by: p, ghost: p.hearts <= 0, team: p.team, kind: p.kind, bounces: p.kind === 'bouncy' ? 2 : 0, age: 0,
           x: p.x, y: p.hearts > 0 ? p.y - 26 : 70,
           vx: (p.ax * cos - p.ay * sin) * this.speed, vy: (p.ax * sin + p.ay * cos) * this.speed,
         });
@@ -136,6 +137,7 @@ export class Banana {
     b.y += b.vy * dt;
     if (b.x < -150 || b.x > this.width + 150 || b.age > 9) {
       b.done = true;
+      tally(b.by, 'lost');
       return;
     }
     const target = [...this.players.values()].some((p) =>
@@ -156,11 +158,15 @@ export class Banana {
     const hole = [Math.round(b.x), Math.round(b.y), r];
     this.holes.push(hole);
     this.booms.push(hole);
+    tally(b.by, 'holes');
+    if (b.x < this.width / 2 === (b.team === 0)) tally(b.by, 'own');
     for (const p of this.players.values()) {
       if (p.team === b.team || p.hearts <= 0 || p.hit) continue;
       if (Math.hypot(p.x - b.x, p.y - 12 - b.y) > r + 9) continue;
       p.hit = true; // one heart per volley at most, so nobody is finished off at once
       p.hearts--;
+      tally(p, 'ouch');
+      tally(b.by, b.ghost ? 'ghostHits' : 'hits');
       p.vy = -170;
     }
   }

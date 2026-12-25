@@ -20,7 +20,7 @@ let wakeLock = null;
 // ---------- Screens ----------
 
 function show(id) {
-  for (const screen of ['home', 'join', 'lobby', 'hud']) $(screen).hidden = screen !== id;
+  for (const screen of ['home', 'join', 'lobby', 'summary', 'hud']) $(screen).hidden = screen !== id;
   if (id !== 'hud') scrollTo(0, 0);
 }
 
@@ -82,6 +82,7 @@ function drawRoom() {
   }
   view = null;
   round = null;
+  if (room.phase === 'result') return drawSummary();
   if ($('lobby').hidden) show('lobby');
 
   const online = room.players.filter((p) => p.online).length;
@@ -100,10 +101,6 @@ function drawRoom() {
     }
     return li;
   }));
-
-  const r = room.result;
-  $('result').hidden = !r;
-  if (r) [$('result-title').textContent, $('result-text').textContent] = resultTexts(r);
 
   const isHost = room.host === myPid && !watching;
   const game = GAMES[room.game];
@@ -137,12 +134,57 @@ function nameOf(pid) {
   return room?.players.find((p) => p.pid === pid)?.name ?? '';
 }
 
+// Drawn again whenever somebody comes or goes, but the comments only once per round.
+let summaryOf = null;
+function drawSummary() {
+  const r = room.result, game = GAMES[r.game];
+  const isHost = room.host === myPid && !watching;
+  if ($('summary').hidden) {
+    show('summary');
+    summaryOf = null;
+    // Somebody is probably still hammering the jump button, which was in the same place.
+    $('again').disabled = $('other').disabled = true;
+    setTimeout(() => ($('again').disabled = $('other').disabled = false), 1500);
+  }
+  const key = JSON.stringify(r);
+  if (summaryOf !== key) {
+    summaryOf = key;
+    [$('result-title').textContent, $('result-text').textContent] = resultTexts(r);
+    const mineFirst = [...r.awards].filter((a) => nameOf(a.pid)).sort((a, b) => (b.pid === myPid) - (a.pid === myPid));
+    $('awards').replaceChildren(...mineFirst.map((award, i) => {
+      const li = document.createElement('li');
+      const icon = document.createElement('span');
+      const body = document.createElement('div');
+      const heading = document.createElement('h2');
+      const dot = document.createElement('i');
+      const title = document.createElement('b');
+      const text = document.createElement('p');
+      li.classList.toggle('me', award.pid === myPid);
+      li.style.animationDelay = `${i * 0.12}s`;
+      icon.className = 'icon';
+      icon.textContent = award.icon;
+      dot.style.background = colorOf(award.pid);
+      heading.append(dot, nameOf(award.pid));
+      title.textContent = award.title;
+      text.textContent = award.text;
+      body.append(heading, title, text);
+      li.append(icon, body);
+      return li;
+    }));
+  }
+  const enough = room.players.filter((p) => p.online).length >= game.min;
+  $('summary-buttons').hidden = !isHost;
+  $('again').hidden = !enough;
+  $('again').textContent = r.won ? `Go to level ${room.level}` : r.won === false ? 'Try again' : 'New round';
+  $('summary-waiting').textContent = isHost ? '' : room.host ? `${nameOf(room.host)} picks what comes next.` : '';
+}
+
 function resultTexts(r) {
   if (r.won !== undefined) {
     const saves = !r.rescues ? '' : ` You rescued each other ${r.rescues === 1 ? 'once' : `${r.rescues} times`}.`;
     return r.won
       ? ['You all made it!', `Level ${r.level} done in ${clock(r.seconds)}.${saves}`]
-      : ['So close!', `You got ${r.progress}% of the way. The next try is a bit easier.${saves}`];
+      : [r.progress >= 60 ? 'So close!' : 'Not this time!', `You got ${r.progress}% of the way. The next try is a bit easier.${saves}`];
   }
   if (r.stars) {
     const best = r.stars.filter(([, stars]) => stars === r.most).map(([pid]) => nameOf(pid)).filter(Boolean);
@@ -307,6 +349,8 @@ $('name-form').onsubmit = (event) => {
 };
 $('watch').onclick = () => enter(true);
 $('start').onclick = () => send({ t: 'start' });
+$('again').onclick = () => send({ t: 'start' });
+$('other').onclick = () => send({ t: 'lobby' });
 $('stop').onclick = () => { if (confirm('End this round for everyone?')) send({ t: 'stop' }); };
 
 const urlCode = location.pathname.match(/^\/(\d{2})$/)?.[1];

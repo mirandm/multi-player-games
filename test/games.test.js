@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { giveAwards } from '../src/games/awards.js';
 import { Banana } from '../src/games/banana.js';
 import { Brawl } from '../src/games/brawl.js';
 import { Paint } from '../src/games/paint.js';
@@ -52,14 +53,20 @@ const bots = {
 for (const [name, Game, limit] of [['banana', Banana, 150], ['brawl', Brawl, 190], ['paint', Paint, 90], ['snake', Snake, 110]]) {
   test(`${name}: always ends, for every group size`, (t) => {
     let seconds = 0, runs = 0;
-    const wins = {};
+    const wins = {}, seen = {};
     for (const n of [2, 3, 5, 8, 12, 20]) for (let i = 0; i < 8; i++) {
       const game = new Game(ids(n), { level: 1 + (i % 5), failures: 0 });
       seconds += playOut(game, bots[name], limit);
       runs++;
+      const awards = giveAwards(name, game.players);
+      assert.deepEqual(awards.map((a) => a.pid).sort((a, b) => a - b), ids(n));
+      assert.equal(new Set(awards.map((a) => a.title)).size, n, 'every comment is used once');
+      assert.ok(!/NaN|undefined/.test(JSON.stringify(awards)));
+      for (const a of awards) seen[a.title] = (seen[a.title] || 0) + 1;
       const outcome = game.result.winner ?? game.result.won ?? game.result.most ?? 'draw';
       wins[outcome] = (wins[outcome] || 0) + 1;
     }
+    t.diagnostic(JSON.stringify(seen));
     t.diagnostic(`avg ${Math.round(seconds / runs)}s, outcomes ${JSON.stringify(wins)}`);
   });
 

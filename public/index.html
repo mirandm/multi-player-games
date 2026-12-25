@@ -37,10 +37,6 @@
 </main>
 
 <main id="lobby" class="screen" hidden>
-  <section id="result" class="result" hidden>
-    <h1 id="result-title"></h1>
-    <p id="result-text"></p>
-  </section>
   <section class="invite">
     <canvas id="qr" width="0" height="0"></canvas>
     <div>
@@ -59,6 +55,21 @@
   </section>
   <button id="start" class="big"></button>
   <p id="waiting"></p>
+</main>
+
+<main id="summary" class="screen" hidden>
+  <header class="result">
+    <h1 id="result-title"></h1>
+    <p id="result-text"></p>
+  </header>
+  <ul id="awards"></ul>
+  <footer>
+    <div id="summary-buttons">
+      <button id="again" class="big"></button>
+      <button id="other" class="second">Pick another game</button>
+    </div>
+    <p id="summary-waiting"></p>
+  </footer>
 </main>
 
 <div id="hud" hidden>

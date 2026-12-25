@@ -1,4 +1,5 @@
 import { AIR_TIME, RADIUS, ROPE, ballAt, platformAt, sweeperAngle } from '../../public/shared/course.js';
+import { tally, tallyWalk } from './awards.js';
 import { buildCourse } from './course.js';
 import { shuffle } from './teams.js';
 
@@ -115,12 +116,15 @@ export class RopeGang {
       p.air = AIR_TIME;
       p.wantJump = 0;
       p.platform = null;
+      tally(p, 'jumps');
     }
     if (p.state === GROUND && p.platform !== null && this.course.platforms[p.platform].move) {
       const before = platformAt(this.course.platforms[p.platform], this.hazardTime - dt * this.ease);
       p.x += platforms[p.platform].x - before.x;
       p.y += platforms[p.platform].y - before.y;
     }
+
+    if (p.state !== HANG) tallyWalk(p, dt);
 
     const speed = p.state === HANG ? CLIMB : WALK;
     const grip = p.stun > 0 ? 2 : p.state === AIR ? 4 : 12;
@@ -150,6 +154,7 @@ export class RopeGang {
   }
 
   knock(p, dx, dy) {
+    tally(p, 'bumps');
     p.vx = dx * 250;
     p.vy = dy * 250;
     p.stun = 0.35;
@@ -215,6 +220,9 @@ export class RopeGang {
         players.some((p) => p.state === GROUND && Math.hypot(p.x - plate.x, p.y - plate.y) < 24)).length;
       state.pressed = pressed >= needed ? state.pressed + dt : 0;
       state.open = state.pressed > 0.25;
+      if (state.open) {
+        for (const p of players) if (gate.plates.some((plate) => Math.hypot(p.x - plate.x, p.y - plate.y) < 24)) tally(p, 'plates');
+      }
       if (!state.open) for (const p of players) p.y = Math.max(p.y, gate.y + RADIUS + 5);
     });
   }
@@ -227,11 +235,20 @@ export class RopeGang {
     const under = platforms.findIndex((f) =>
       Math.abs(p.x - f.x) < f.w / 2 + EDGE && Math.abs(p.y - f.y) < f.h / 2 + EDGE);
     if (under >= 0) {
-      if (p.state === HANG && p.hung > 0.3) this.rescues++;
+      if (p.state === HANG && p.hung > 0.3) {
+        this.rescues++;
+        const { members } = this.ropes.find((rope) => rope.members.includes(p.pid));
+        const i = members.indexOf(p.pid);
+        for (const pid of [members[i - 1], members[i + 1]]) {
+          const mate = this.players.get(pid);
+          if (mate?.state === GROUND) tally(mate, 'saves');
+        }
+      }
       p.state = GROUND;
       p.platform = under;
       p.hung = 0;
     } else {
+      if (p.state !== HANG) tally(p, 'falls');
       p.state = HANG;
       p.platform = null;
       p.hung += dt;

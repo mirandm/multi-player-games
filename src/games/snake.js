@@ -1,4 +1,5 @@
 import { AIR_TIME, RADIUS } from '../../public/shared/course.js';
+import { tally, tallyWalk } from './awards.js';
 
 const WALK = 150;
 const SECONDS = 100;
@@ -61,7 +62,9 @@ export class Snake {
     for (const snake of this.snakes) this.moveSnake(snake, players, dt);
     for (const p of players) if (!p.caught) this.touch(p);
     for (const p of players) {
-      if (!p.caught || !players.some((q) => !q.caught && Math.hypot(q.x - p.x, q.y - p.y) < 34)) continue;
+      const helper = p.caught && players.find((q) => !q.caught && Math.hypot(q.x - p.x, q.y - p.y) < 34);
+      if (!helper) continue;
+      tally(helper, 'freed');
       p.caught = false;
       p.safe = 1.5;
       this.rescues++;
@@ -77,11 +80,13 @@ export class Snake {
   }
 
   walk(p, dt) {
+    tallyWalk(p, dt);
     p.air = Math.max(0, p.air - dt);
     p.safe = Math.max(0, p.safe - dt);
     p.wantJump = Math.max(0, p.wantJump - dt);
     if (p.wantJump > 0 && p.air <= 0) {
       p.air = AIR_TIME;
+      tally(p, 'jumps');
       p.wantJump = 0;
     }
     const grip = p.air > 0 ? 4 : 12;
@@ -116,6 +121,7 @@ export class Snake {
       snake.retarget = 2.5 + Math.random() * 2.5;
     }
     if (snake.chew > 0) return;
+    if (snake.target) tally(snake.target, 'hunted', dt);
     const goal = snake.target ?? { x: this.width / 2, y: this.height / 2 };
     const wanted = Math.atan2(goal.y - snake.y, goal.x - snake.x);
     const turn = Math.atan2(Math.sin(wanted - snake.angle), Math.cos(wanted - snake.angle));
@@ -138,12 +144,14 @@ export class Snake {
     this.fruits.forEach((fruit, i) => {
       if (Math.hypot(fruit.x - p.x, fruit.y - p.y) > RADIUS + 14) return;
       this.eaten++;
+      tally(p, 'fruit');
       this.fruits[i] = this.newFruit();
     });
     if (p.safe > 0 || p.air > 0) return;
     for (const snake of this.snakes) {
       if (snake.chew > 0 || Math.hypot(snake.x - p.x, snake.y - p.y) > RADIUS + 14) continue;
       p.caught = true;
+      tally(p, 'caught');
       p.vx = p.vy = 0;
       snake.chew = 1.2;
       return;

@@ -1,3 +1,4 @@
+import { tally } from './awards.js';
 import { splitTeams } from './teams.js';
 
 const RUN = 145, JUMP = 350, GRAVITY = 850;
@@ -46,7 +47,7 @@ export class Brawl {
       Object.assign(this.players.get(pid), {
         team, x, y: base.y, vx: 0, vy: 0, face: team ? -1 : 1, on: 0, airJump: true, upHeld: false,
         stun: 0, wait: 0, swing: 0, hits: 0, alive: true, weapon: 'fist', uses: 0, wantHit: 0,
-        weight: most / members.length, // the smaller team is harder to push
+        weight: most / members.length, lastHit: -9, // the smaller team is harder to push
       });
     }));
   }
@@ -128,6 +129,7 @@ export class Brawl {
     if (free && up && !p.upHeld && (p.on !== null || p.airJump)) {
       if (p.on === null) p.airJump = false;
       p.vy = -JUMP;
+      tally(p, 'jumps');
       p.on = null;
     }
     p.upHeld = up;
@@ -150,12 +152,17 @@ export class Brawl {
       p.y = dropping && p.on !== null ? to + 3 : to;
       p.on = null;
     }
-    if (p.y > this.height + 50 || p.x < -90 || p.x > this.width + 90) p.alive = false;
+    if (p.y > this.height + 50 || p.x < -90 || p.x > this.width + 90) {
+      p.alive = false;
+      // Only a dive if nobody pushed and there was still ground to stand on.
+      if (this.clock - p.lastHit > 2.5 && this.clock < 14) tally(p, 'dives');
+    }
 
     const item = this.items.find((i) => Math.abs(i.x - p.x) < 22 && Math.abs(i.y - 14 - (p.y - 16)) < 28);
     if (item && p.weapon === 'fist') {
       this.items.splice(this.items.indexOf(item), 1);
       p.weapon = item.kind;
+      tally(p, 'grabs');
       p.uses = WEAPONS[item.kind].uses;
     }
   }
@@ -165,13 +172,14 @@ export class Brawl {
     p.wantHit = 0;
     p.wait = weapon.wait;
     p.swing = 0.2;
+    if (weapon.blast) tally(p, 'rockets');
     if (weapon.shot) {
       this.shots.push({ id: this.nextId++, kind: p.weapon, owner: p.pid, team: p.team, x: p.x + p.face * 16, y: p.y - 20, vx: p.face * weapon.shot, vy: p.weapon === 'snow' ? -50 : 0, age: 0 });
       p.vx -= p.face * (weapon.blast ? 160 : 25);
     } else {
       for (const q of this.players.values()) {
         const ahead = (q.x - p.x) * p.face;
-        if (q.team !== p.team && q.alive && ahead > -10 && ahead < weapon.reach && Math.abs(q.y - p.y) < 34) this.push(q, p.face, weapon.power);
+        if (q.team !== p.team && q.alive && ahead > -10 && ahead < weapon.reach && Math.abs(q.y - p.y) < 34) this.push(q, p.face, weapon.power, p, p.weapon);
       }
     }
     if (weapon.uses && --p.uses <= 0) p.weapon = 'fist';
@@ -188,18 +196,24 @@ export class Brawl {
     if (!hit && !wall && s.age < 2) return;
     s.done = true;
     if (!weapon.blast) {
-      if (hit) this.push(hit, Math.sign(s.vx), weapon.power);
+      if (hit) this.push(hit, Math.sign(s.vx), weapon.power, this.players.get(s.owner), s.kind);
       return;
     }
     this.booms.push([Math.round(s.x), Math.round(s.y), weapon.blast]);
     for (const q of this.players.values()) {
       if (!q.alive || (q.team === s.team && q.pid !== s.owner)) continue;
-      if (Math.hypot(q.x - s.x, q.y - 17 - s.y) < weapon.blast) this.push(q, Math.sign(q.x - s.x) || 1, weapon.power);
+      if (Math.hypot(q.x - s.x, q.y - 17 - s.y) < weapon.blast) this.push(q, Math.sign(q.x - s.x) || 1, weapon.power, this.players.get(s.owner), s.kind);
     }
   }
 
   // Hits only push. Each one pushes a bit further than the last.
-  push(q, dir, power) {
+  push(q, dir, power, by, kind) {
+    if (by && by !== q) {
+      tally(by, 'pushes');
+      if (kind === 'fish' || kind === 'snow') tally(by, kind);
+      tally(q, 'ouch');
+    }
+    q.lastHit = this.clock;
     const force = (power * (1 + q.hits * 0.12)) / q.weight;
     q.hits++;
     q.vx = dir * force;

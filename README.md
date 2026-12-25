@@ -20,6 +20,8 @@ Drag to walk, tap to jump. On a laptop: arrow keys and space.
 
 A TV or laptop can show the whole group: open the room and choose "Use this screen as the TV instead".
 
+After each game everybody gets a short, friendly comment based on what they did (texts in `src/games/awards.js`). The host then starts a new round or picks another game.
+
 ## Put it online
 
 The Cloudflare project is connected to this repository: a push to `main` goes live by itself.

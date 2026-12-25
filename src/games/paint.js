@@ -1,9 +1,12 @@
+import { tally } from './awards.js';
 import { splitTeams } from './teams.js';
 
 const CELL = 16;
 const SPEED = 115, DASH = 200;
 const SECONDS = 80;
 const round1 = (n) => Math.round(n * 10) / 10;
+
+const best = (p, key, value) => { (p.stats ??= {})[key] = Math.max(p.stats[key] ?? 0, value); };
 
 export class Paint {
   static min = 2;
@@ -56,6 +59,7 @@ export class Paint {
     if (!p || p.rest > 0 || this.time < 0) return;
     p.dash = 0.7;
     p.rest = 4;
+    tally(p, 'dashes');
   }
 
   remove(pid) {
@@ -75,6 +79,7 @@ export class Paint {
         if (p.out <= 0) this.goHome(p);
         continue;
       }
+      if (!p.dx && !p.dy) tally(p, 'idle', dt);
       const speed = p.dash > 0 ? DASH : SPEED * Math.min(1.25, p.fast);
       p.x = Math.max(4, Math.min(this.cols * CELL - 4, p.x + p.dx * speed * dt));
       p.y = Math.max(4, Math.min(this.rows * CELL - 4, p.y + p.dy * speed * dt));
@@ -90,12 +95,15 @@ export class Paint {
     if (drawer && drawer.team !== p.team) {
       this.clearTrail(drawer);
       drawer.out = 1.6;
+      tally(p, 'cuts');
+      tally(drawer, 'caught');
     }
     if (this.owner[cell] === p.team + 1) {
       if (p.trail.length) this.capture(p);
     } else if (!this.trail[cell]) {
       this.trail[cell] = p.pid;
       p.trail.push(cell);
+      best(p, 'brave', p.trail.length);
       this.dirty.add(cell);
     }
   }
@@ -125,10 +133,13 @@ export class Paint {
       if (i >= cols) visit(i - cols);
       if (i < cols * (rows - 1)) visit(i + cols);
     }
-    const take = (i) => { this.owner[i] = mine; this.trail[i] = 0; this.dirty.add(i); };
+    let taken = 0;
+    const take = (i) => { taken++; this.owner[i] = mine; this.trail[i] = 0; this.dirty.add(i); };
     for (const cell of p.trail) take(cell);
     p.trail = [];
     for (let i = 0; i < outside.length; i++) if (!outside[i] && !wall(i)) take(i);
+    tally(p, 'area', taken);
+    best(p, 'loop', taken);
   }
 
   share() {
