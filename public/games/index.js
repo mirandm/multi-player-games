@@ -2,6 +2,7 @@ import { createView as banana } from './banana.js';
 import { createView as bomber } from './bomber.js';
 import { createView as brawl } from './brawl.js';
 import { createView as paint } from './paint.js';
+import { createView as panic } from './panic.js';
 import { createView as party } from './party.js';
 import { createView as ropeGang } from './rope-gang.js';
 import { createView as snake } from './snake.js';
@@ -11,6 +12,10 @@ export const GAMES = {
     name: 'Snake Party', icon: '🐉', kind: 'Teams from 4', min: 2, button: 'Boost', createView: party,
     controls: { reach: 40, step: 0.08, hold: true },
     how: 'Eat to grow. Longest after 90 seconds wins, or the round ends when somebody reaches 50. Do not run into other snakes: you come back, but short. Boost costs a bit of length. Teammates and your own tail are safe.',
+  },
+  panic: {
+    name: 'Spaceship Panic', icon: '🚀', kind: 'All together', min: 1, levels: true, button: '', createView: panic,
+    how: 'Your screen shows an order. The control for it is probably on somebody else’s phone, so shout it out! Listen for yours. When an asteroid comes, everybody tap.',
   },
   'rope-gang': {
     name: 'Rope Gang', icon: '🧗', kind: 'All together', min: 1, levels: true, button: 'Jump', createView: ropeGang,

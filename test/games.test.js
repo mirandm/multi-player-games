@@ -5,6 +5,7 @@ import { outline } from '../public/games/outline.js';
 import { Banana } from '../src/games/banana.js';
 import { Bomber } from '../src/games/bomber.js';
 import { Brawl } from '../src/games/brawl.js';
+import { Panic } from '../src/games/panic.js';
 import { Party } from '../src/games/party.js';
 import { Paint } from '../src/games/paint.js';
 import { Snake } from '../src/games/snake.js';
@@ -53,6 +54,13 @@ const bots = {
     if (goal) game.input(p.pid, goal[0] - p.x, goal[1] - p.y);
     if (Math.random() < 0.01) game.jump(p.pid);
   },
+  panic(game, p) {
+    if (game.asteroid > 0 && Math.random() < 0.1) game.jump(p.pid);
+    for (const q of game.players.values()) {
+      const control = q.order && game.controls[q.order.id];
+      if (control?.pid === p.pid && Math.random() < 0.01) game.act(p.pid, control.id, q.order.value);
+    }
+  },
   brawl(game, p) {
     const foe = [...game.players.values()].find((q) => q.team !== p.team && q.alive);
     if (Math.random() < 0.1) game.input(p.pid, foe && Math.random() < 0.7 ? Math.sign(foe.x - p.x) : rnd(), Math.random() < 0.4 ? -1 : 0);
@@ -73,7 +81,7 @@ const bots = {
   },
 };
 
-for (const [name, Game, limit] of [['banana', Banana, 150], ['bomber', Bomber, 92], ['party', Party, 95], ['brawl', Brawl, 190], ['paint', Paint, 90], ['snake', Snake, 110]]) {
+for (const [name, Game, limit] of [['banana', Banana, 150], ['bomber', Bomber, 92], ['party', Party, 95], ['panic', Panic, 420], ['brawl', Brawl, 190], ['paint', Paint, 90], ['snake', Snake, 110]]) {
   test(`${name}: always ends, for every group size`, (t) => {
     let seconds = 0, runs = 0;
     const wins = {}, seen = {};
@@ -246,4 +254,32 @@ test('party: scissors trim the longest rival, length 50 ends the round', () => {
   game.food.clear();
   game.step(DT);
   assert.equal(game.result.winner, a.team);
+});
+
+test('panic: every control has its own name, and only its owner can work it', () => {
+  const game = new Panic(ids(20), { level: 1, failures: 0 });
+  assert.equal(new Set(game.controls.map((c) => c.name)).size, 80);
+  game.time = 1;
+  game.step(DT);
+  const boss = game.players.get(1);
+  const { id, value } = boss.order;
+  const owner = game.controls[id].pid;
+  game.act(owner === 1 ? 2 : 1, id, value);
+  assert.equal(game.done, 0);
+  game.act(owner, id, value);
+  assert.equal(game.done, 1);
+  assert.equal(boss.order, null);
+});
+
+test('panic: an asteroid costs a heart unless most people react', () => {
+  for (const [tappers, lost] of [[3, 0], [2, 1]]) {
+    const game = new Panic(ids(4), { level: 1, failures: 0 });
+    game.time = 1;
+    game.asteroidIn = 0;
+    game.step(DT);
+    const hearts = game.health;
+    for (let pid = 1; pid <= tappers; pid++) game.jump(pid);
+    for (let i = 0; i < 150; i++) game.step(DT);
+    assert.equal(hearts - game.health, lost);
+  }
 });

@@ -51,6 +51,13 @@ const AWARDS = {
     ['powers', 2, '🎁', 'Collector', (n) => `Grabbed ${many(n, 'power-up')}. Sharing is for later.`],
     ['boosts', 6, '🏎️', 'Speed demon', (n) => `Boosted ${times(n)}. Where is the fire?`],
   ],
+  panic: [
+    ['did', 3, '🔧', 'Chief mechanic', (n) => `Worked ${many(n, 'control')} on command. Please fix the dishwasher next.`],
+    ['heard', 3, '📣', 'Loud and clear', (n) => `Got ${many(n, 'order')} carried out. What a voice.`],
+    ['wrong', 4, '🎹', 'Button pianist', (n) => `Pressed ${many(n, 'thing')} nobody asked for. Lovely melody.`],
+    ['missed', 2, '🙉', 'Lost in space', (n) => `${many(n, 'order')} never arrived. Maybe try shouting.`],
+    ['ducks', 1, '☄️', 'Asteroid dodger', (n) => `Ducked ${times(n)}. Excellent reflexes.`],
+  ],
   brawl: [
     ['pushes', 3, '🥊', 'Pushy person', (n) => `Landed ${many(n, 'hit')}. Nothing personal, of course.`],
     ['ouch', 3, '🏓', 'Ping-pong ball', (n) => `Got hit ${times(n)} and kept bouncing.`],

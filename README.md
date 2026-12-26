@@ -11,6 +11,7 @@ Quick party games for phones. One person opens a room, everyone else scans the Q
 | Banana Battle | 2+ | Everyone aims, then all bananas fly at once |
 | Bomb Squad | 2+ | Blow up crates and opponents, ghosts can fight their way back |
 | Snake Party | 2+ | Classic snake: eat, grow, grab power-ups. Longest after 90 seconds wins |
+| Spaceship Panic | Co-op, 1+ | Shout orders, work the controls on your own phone, dodge asteroids |
 | Stick Brawl | 2+ | Push the others off a collapsing arena, 5 fights |
 | Paint War | 2+ | Draw loops to claim ground, first to 60% wins (or most area after 80 seconds) |
 

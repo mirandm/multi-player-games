@@ -8,6 +8,10 @@ const $ = (id) => document.getElementById(id);
 const stage = createStage($('canvas'));
 
 let view = null;
+function dropView() {
+  view?.destroy?.(); // some games add their own buttons
+  view = null;
+}
 let round = null;
 let code = null;
 let myPid = null;
@@ -81,7 +85,7 @@ function drawRoom() {
     $('jump').textContent = GAMES[room.game].button;
     return;
   }
-  view = null;
+  dropView();
   round = null;
   if (room.phase === 'result') return drawSummary();
   if ($('lobby').hidden) show('lobby');
@@ -263,7 +267,7 @@ async function reconnect() {
     if (!exists) {
       sessionStorage.removeItem(`role-${code}`);
       history.replaceState(null, '', '/');
-      view = null;
+      dropView();
       room = null;
       show('home');
       return notice('This room has closed. Open a new one.');
@@ -289,6 +293,7 @@ function onMessage(message) {
   } else if (message.t === 'setup') {
     if (!view || round !== message.round) {
       stage.resetCamera();
+      dropView();
       view = GAMES[message.game].createView(stage);
       round = message.round;
     }
@@ -317,12 +322,15 @@ document.addEventListener('visibilitychange', () => {
 
 // ---------- Drawing loop ----------
 
+// Games with their own buttons send their messages this way.
+$('hud').addEventListener('send', (e) => send(e.detail));
+
 function frame() {
   requestAnimationFrame(frame);
   if (!view || room?.phase !== 'play') return stage.idle();
   const status = view.draw({ myPid: watching ? null : myPid, nameOf, stick: controls.stick(), dir: controls.dir() });
   if (!status) return;
-  $('jump').hidden = !status.playing;
+  $('jump').hidden = !status.playing || !GAMES[room.game].button;
   $('hud-level').textContent = status.title;
   $('hud-time').textContent = clock(Math.max(0, Math.ceil(status.left)));
   $('hud-time').classList.toggle('low', status.left < (status.low ?? 20));
@@ -366,7 +374,8 @@ function leave() {
   ws?.close();
   sessionStorage.removeItem(`role-${code}`);
   wakeLock?.release();
-  code = room = view = round = myPid = null;
+  dropView();
+  code = room = round = myPid = null;
   watching = false;
   document.body.classList.remove('tv');
   history.replaceState(null, '', '/');
