@@ -26,6 +26,10 @@ A TV or laptop can show the whole group: open the room and choose "Use this scre
 
 After each game everybody gets a short, friendly comment based on what they did (texts in `src/games/awards.js`). The host then starts a new round or picks another game.
 
+## Install as an app
+
+iPhone (Safari): Share, then "Add to Home Screen". Android (Chrome): menu, then "Add to Home screen" or "Install app". It still needs internet.
+
 ## Put it online
 
 The Cloudflare project is connected to this repository: a push to `main` goes live by itself.
